@@ -1,0 +1,18 @@
+
+[project]
+architecture = "armv6"
+name = "DragonSP"
+kind = "e32-import-experiment"
+cmake_preset = "symbian-pic"
+uid3 = 0xe000d5a1
+
+[package]
+uid = 0xe000d5a2
+name = "DragonSP"
+vendor = "Stellar Dragon"
+executable_name = "DragonSP.exe"
+version = [1, 0, 0]
+
+[application]
+caption = "DragonSP"
+short_caption = "DragonSP"
