@@ -1,0 +1,44 @@
+
+#include <eikon.rh>
+#include <avkon.rh>
+#include <avkon.rsg>
+
+NAME DSRG
+
+// ---------------------------------------------------------
+// DragonSP resource signature
+// ---------------------------------------------------------
+
+RESOURCE RSS_SIGNATURE
+{
+}
+
+// ---------------------------------------------------------
+// Application caption
+// ---------------------------------------------------------
+
+RESOURCE TBUF r_dragonsp_caption
+{
+    buf = "DragonSP";
+}
+
+// ---------------------------------------------------------
+// Application information
+// ---------------------------------------------------------
+
+RESOURCE EIK_APP_INFO
+{
+    menubar = r_dragonsp_menubar;
+    cba = R_AVKON_SOFTKEYS_EMPTY;
+}
+
+// ---------------------------------------------------------
+// Empty menu bar
+// ---------------------------------------------------------
+
+RESOURCE MENU_BAR r_dragonsp_menubar
+{
+    titles =
+    {
+    };
+}
