@@ -7,8 +7,8 @@ include(SymbianApp)
 
 symbian_add_executable(
     DragonSP
-    src/app.cc
-    src/window_server.cc
+    app.cc
+    window_server.cc
 )
 
 target_link_libraries(
