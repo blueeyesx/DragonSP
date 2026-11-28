@@ -1,0 +1,52 @@
+name: Extract DragonSP.zip to Repository
+
+on:
+  push:
+    paths:
+      - 'DragonSP.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Extract DragonSP.zip
+        run: |
+          if [ ! -f "DragonSP.zip" ]; then
+            echo "File DragonSP.zip tidak ditemukan di root repository."
+            exit 1
+          fi
+
+          # Ekstrak seluruh isi zip (src/, docs/, CMakeLists.txt, README.md, .gitignore, dll.)
+          unzip -o DragonSP.zip
+
+          # Hapus file zip setelah diekstrak
+          rm -f DragonSP.zip
+
+          # Amankan file workflow dari dalam zip (ci.yml) jika tidak memakai PAT_TOKEN
+          CURRENT_WF=$(echo "$GITHUB_WORKFLOW_REF" | sed -E 's|.*/(\.github/workflows/[^@]+)@.*|\1|')
+          if [ -z "${{ secrets.PAT_TOKEN }}" ] && [ -d ".github/workflows" ]; then
+            mkdir -p _extracted_workflows
+            find .github/workflows -type f ! -path "$CURRENT_WF" -exec mv {} _extracted_workflows/ \;
+            rmdir _extracted_workflows 2>/dev/null || true
+          fi
+
+      - name: Commit and push extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan file untuk di-commit."
+          else
+            git commit -m "Extract DragonSP.zip contents to repository"
+            git push
+          fi
