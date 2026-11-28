@@ -1,0 +1,9 @@
+build/
+cmake-build-*/
+*.o
+*.obj
+*.exe
+*.sis
+*.sisx
+*.log
+.DS_Store
