@@ -115,45 +115,86 @@ void CDragonSPContainer::ConstructL(
 
     SetRect(aRect);
 
-    // Enable touchscreen pointer events.
+    // Aktifkan penerimaan event touchscreen.
     EnableDragEvents();
 
-    // Calculate virtual button areas.
-    const TInt width = aRect.Width();
-    const TInt height = aRect.Height();
+    // Hitung posisi tombol virtual.
+    UpdateVirtualButtonRects();
+
+    ActivateL();
+}
+
+// =========================================================
+// SIZE CHANGED
+// =========================================================
+
+void CDragonSPContainer::SizeChanged()
+{
+    // Posisi tombol selalu dihitung ulang
+    // ketika ukuran container berubah.
+    UpdateVirtualButtonRects();
+}
+
+// =========================================================
+// UPDATE VIRTUAL BUTTON RECTANGLES
+// =========================================================
+
+void CDragonSPContainer::UpdateVirtualButtonRects()
+{
+    const TRect rect = Rect();
+
+    const TInt width = rect.Width();
+    const TInt height = rect.Height();
 
     const TInt margin = 8;
     const TInt buttonHeight = 42;
     const TInt buttonGap = 8;
 
-    const TInt buttonWidth =
+    TInt buttonWidth =
         (width - (margin * 2) - (buttonGap * 2)) / 3;
 
-    const TInt buttonTop =
-        height - buttonHeight - 8;
+    if (buttonWidth < 1)
+    {
+        buttonWidth = 1;
+    }
 
+    const TInt buttonTop =
+        rect.iBr.iY - buttonHeight - margin;
+
+    const TInt left =
+        rect.iTl.iX + margin;
+
+    // MENU - kiri bawah.
     iMenuRect.SetRect(
-        margin,
+        left,
         buttonTop,
-        margin + buttonWidth,
+        left + buttonWidth,
         buttonTop + buttonHeight
     );
+
+    // PILIH - tengah bawah.
+    const TInt selectLeft =
+        left + buttonWidth + buttonGap;
 
     iSelectRect.SetRect(
-        margin + buttonWidth + buttonGap,
+        selectLeft,
         buttonTop,
-        margin + (buttonWidth * 2) + buttonGap,
+        selectLeft + buttonWidth,
         buttonTop + buttonHeight
     );
+
+    // KELUAR - kanan bawah.
+    const TInt exitLeft =
+        selectLeft + buttonWidth + buttonGap;
 
     iExitRect.SetRect(
-        margin + (buttonWidth * 2) + (buttonGap * 2),
+        exitLeft,
         buttonTop,
-        width - margin,
+        rect.iBr.iX - margin,
         buttonTop + buttonHeight
     );
 
-    ActivateL();
+    (void)height;
 }
 
 // =========================================================
@@ -392,7 +433,7 @@ void CDragonSPContainer::HandleSelect()
 
     if (iCurrentPage == 2)
     {
-        // Menu feature placeholders.
+        // Fitur menu masih berupa placeholder.
         iCurrentPage = 0;
         iFocus = 0;
 
@@ -400,14 +441,12 @@ void CDragonSPContainer::HandleSelect()
         return;
     }
 
-    // Sample game selection.
     if (iFocus >= 0 && iFocus <= 3)
     {
         DrawDeferred();
         return;
     }
 
-    // Quick menu selection.
     if (iFocus >= 4 && iFocus <= 10)
     {
         iCurrentPage = 2;
@@ -458,17 +497,17 @@ void CDragonSPContainer::DrawVirtualSoftkeys(
     aGc.SetPenStyle(CGraphicsContext::ESolidPen);
     aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
 
-    // MENU
+    // MENU.
     aGc.SetPenColor(KDragonCyan);
     aGc.SetBrushColor(KDragonBlue);
     aGc.DrawRect(iMenuRect);
 
-    // PILIH
+    // PILIH.
     aGc.SetPenColor(KDragonCyan);
     aGc.SetBrushColor(KDragonBlue);
     aGc.DrawRect(iSelectRect);
 
-    // KELUAR
+    // KELUAR.
     aGc.SetPenColor(KDragonGray);
     aGc.SetBrushColor(KDragonTile);
     aGc.DrawRect(iExitRect);
@@ -565,10 +604,7 @@ void CDragonSPContainer::Draw(
 
     gc.UseFont(font);
 
-    // -----------------------------------------------------
-    // HEADER
-    // -----------------------------------------------------
-
+    // HEADER.
     TRect header(0, 0, width, 46);
 
     gc.SetPenColor(KDragonCyan);
@@ -589,10 +625,7 @@ void CDragonSPContainer::Draw(
         TPoint(12, 39)
     );
 
-    // -----------------------------------------------------
-    // EXIT CONFIRMATION
-    // -----------------------------------------------------
-
+    // EXIT CONFIRMATION.
     if (iExitConfirmation)
     {
         const TInt dialogWidth = width - 50;
@@ -644,10 +677,7 @@ void CDragonSPContainer::Draw(
         return;
     }
 
-    // -----------------------------------------------------
-    // MENU PAGE
-    // -----------------------------------------------------
-
+    // MENU PAGE.
     if (iCurrentPage == 2)
     {
         gc.SetPenColor(KDragonCyan);
@@ -729,10 +759,7 @@ void CDragonSPContainer::Draw(
         return;
     }
 
-    // -----------------------------------------------------
-    // VIEW TABS
-    // -----------------------------------------------------
-
+    // VIEW TABS.
     TRect tabs(
         8,
         53,
@@ -787,10 +814,7 @@ void CDragonSPContainer::Draw(
         );
     }
 
-    // -----------------------------------------------------
-    // GAME LIBRARY TITLE
-    // -----------------------------------------------------
-
+    // GAME LIBRARY TITLE.
     gc.SetPenColor(KDragonCyan);
 
     gc.DrawText(
@@ -798,10 +822,7 @@ void CDragonSPContainer::Draw(
         TPoint(12, 108)
     );
 
-    // -----------------------------------------------------
-    // GAME CARDS
-    // -----------------------------------------------------
-
+    // GAME CARDS.
     const TInt cardTop = 120;
     const TInt cardHeight = 142;
     const TInt cardGap = 8;
@@ -873,10 +894,7 @@ void CDragonSPContainer::Draw(
         );
     }
 
-    // -----------------------------------------------------
-    // QUICK MENU
-    // -----------------------------------------------------
-
+    // QUICK MENU.
     gc.SetPenColor(KDragonCyan);
 
     gc.DrawText(
@@ -944,10 +962,7 @@ void CDragonSPContainer::Draw(
         );
     }
 
-    // -----------------------------------------------------
-    // VIRTUAL TOUCHSCREEN BUTTONS
-    // -----------------------------------------------------
-
+    // VIRTUAL TOUCHSCREEN BUTTONS.
     DrawVirtualSoftkeys(gc, rect);
 
     gc.DiscardFont();
@@ -1016,21 +1031,21 @@ void CDragonSPContainer::HandlePointerEventL(
 
     const TPoint point = aPointerEvent.iPosition;
 
-    // MENU BUTTON
+    // MENU BUTTON.
     if (iMenuRect.Contains(point))
     {
         HandleMenu();
         return;
     }
 
-    // PILIH BUTTON
+    // PILIH BUTTON.
     if (iSelectRect.Contains(point))
     {
         HandleSelect();
         return;
     }
 
-    // KELUAR BUTTON
+    // KELUAR BUTTON.
     if (iExitRect.Contains(point))
     {
         HandleExit();
@@ -1042,10 +1057,7 @@ void CDragonSPContainer::HandlePointerEventL(
         return;
     }
 
-    // -----------------------------------------------------
-    // MENU PAGE TOUCH
-    // -----------------------------------------------------
-
+    // MENU PAGE TOUCH.
     if (iCurrentPage == 2)
     {
         const TInt width = Rect().Width();
@@ -1089,10 +1101,7 @@ void CDragonSPContainer::HandlePointerEventL(
         return;
     }
 
-    // -----------------------------------------------------
-    // VIEW TABS TOUCH
-    // -----------------------------------------------------
-
+    // VIEW TABS TOUCH.
     if (point.iY >= 53 && point.iY <= 85)
     {
         const TInt tabWidth =
@@ -1115,10 +1124,7 @@ void CDragonSPContainer::HandlePointerEventL(
         return;
     }
 
-    // -----------------------------------------------------
-    // GAME CARDS TOUCH
-    // -----------------------------------------------------
-
+    // GAME CARDS TOUCH.
     if (point.iY >= 120 && point.iY <= 262)
     {
         const TInt width = Rect().Width();
@@ -1151,10 +1157,7 @@ void CDragonSPContainer::HandlePointerEventL(
         }
     }
 
-    // -----------------------------------------------------
-    // QUICK MENU TOUCH
-    // -----------------------------------------------------
-
+    // QUICK MENU TOUCH.
     if (point.iY >= 297 && point.iY <= 390)
     {
         const TInt width = Rect().Width();
