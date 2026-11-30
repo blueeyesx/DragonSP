@@ -9,6 +9,7 @@ symbian_add_executable(
     DragonSP
     app.cc
     window_server.cc
+    key_mapping.cc
 )
 
 target_link_libraries(
