@@ -55,7 +55,7 @@ jobs:
             --archive "$RUNNER_TEMP/symbian-sdk.tar.gz"
 
       - name: Build DragonSP E32 executable
-        run: symbian app build --project Symbian
+        run: symbian build --project Symbian --output Symbian/.symbian/build
 
       - name: Inspect E32 executable
         run: |
