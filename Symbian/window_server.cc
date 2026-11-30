@@ -22,13 +22,19 @@ namespace
         TBool menuVisible;
         TBool exitDialog;
         TBool running;
+        TBool settingsVisible;
+        TBool waitingForKey;
+        TInt selectedBinding;
         TDragonSPKeyMap keyMap;
 
         TDragonSPState()
             : selectedMenu(0),
               menuVisible(EFalse),
               exitDialog(EFalse),
-              running(ETrue)
+              running(ETrue),
+              settingsVisible(EFalse),
+              waitingForKey(EFalse),
+              selectedBinding(0)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPLoadKeyMap(keyMap);
@@ -492,6 +498,54 @@ namespace
             0x008C263A
         );
 
+        if (aState.settingsVisible)
+        {
+            FillRect(aGc, 0, 54, aWidth, aHeight - 108, KBackground);
+            FillRect(aGc, 12, 62, aWidth - 24, 2, KCyan);
+            DrawTextBitmap(aGc, "SETTINGS KEY MAPPING", 20, 76, 1, KCyan);
+
+            const char* actions[13] =
+            {
+                "MENU", "SELECT", "BACK", "UP", "DOWN", "LEFT", "RIGHT",
+                "GBA A", "GBA B", "GBA START", "GBA SELECT", "GBA L", "GBA R"
+            };
+
+            for (TInt i = 0; i < 13; ++i)
+            {
+                const TInt y = 101 + i * 18;
+                const TDragonSPKeyAction action =
+                    (TDragonSPKeyAction)(i + EDragonSPKeyMenu);
+                TInt keyCode = 0;
+                for (TInt j = 0; j < aState.keyMap.count; ++j)
+                {
+                    if (aState.keyMap.bindings[j].action == action)
+                    {
+                        keyCode = aState.keyMap.bindings[j].keyCode;
+                        break;
+                    }
+                }
+
+                FillRect(aGc, 14, y - 2, aWidth - 28, 16,
+                    (i == aState.selectedBinding) ? KBlue : KPanel);
+                DrawTextBitmap(aGc, actions[i], 22, y + 2, 1, KWhite);
+                if (keyCode > 0 && keyCode < 128)
+                {
+                    char keyLabel[2];
+                    keyLabel[0] = (char)keyCode;
+                    keyLabel[1] = 0;
+                    DrawTextBitmap(aGc, keyLabel, aWidth - 42, y + 2, 1, KCyan);
+                }
+                else
+                {
+                    DrawTextBitmap(aGc, "-", aWidth - 42, y + 2, 1, KCyan);
+                }
+            }
+
+            DrawTextBitmap(aGc,
+                aState.waitingForKey ? "PRESS A KEY NOW" : "PILIH ROW THEN PRESS PILIH",
+                20, aHeight - 75, 1, aState.waitingForKey ? KCyan : KMuted);
+        }
+
         if (aState.exitDialog)
         {
             const TInt boxWidth = aWidth - 100;
@@ -555,7 +609,15 @@ namespace
             }
             else
             {
-                aState.exitDialog = ETrue;
+                if (aState.settingsVisible)
+                {
+                    aState.settingsVisible = EFalse;
+                    aState.waitingForKey = EFalse;
+                }
+                else
+                {
+                    aState.exitDialog = ETrue;
+                }
             }
 
             return;
@@ -563,6 +625,20 @@ namespace
 
         if (aState.exitDialog)
             return;
+
+        if (aState.settingsVisible)
+        {
+            if (aY >= 99 && aY < 99 + 13 * 18)
+            {
+                TInt row = (aY - 99) / 18;
+                if (row >= 0 && row < 13)
+                {
+                    aState.selectedBinding = row;
+                    aState.waitingForKey = ETrue;
+                }
+            }
+            return;
+        }
 
         const TInt menuY = 263;
         const TInt menuHeight = 34;
@@ -578,6 +654,12 @@ namespace
             {
                 aState.selectedMenu = index;
                 aState.menuVisible = ETrue;
+                if (index == 4)
+                {
+                    aState.settingsVisible = ETrue;
+                    aState.waitingForKey = EFalse;
+                    aState.selectedBinding = 0;
+                }
             }
         }
     }
@@ -586,6 +668,30 @@ namespace
         TDragonSPState& aState,
         TInt aKeyCode)
     {
+        if (aState.settingsVisible && aState.waitingForKey)
+        {
+            const TDragonSPKeyAction newAction =
+                (TDragonSPKeyAction)(aState.selectedBinding + EDragonSPKeyMenu);
+
+            for (TInt i = aState.keyMap.count - 1; i >= 0; --i)
+            {
+                if (aState.keyMap.bindings[i].action == newAction ||
+                    aState.keyMap.bindings[i].keyCode == aKeyCode)
+                {
+                    DragonSPSetKeyBinding(
+                        aState.keyMap,
+                        aState.keyMap.bindings[i].keyCode,
+                        EDragonSPKeyNone
+                    );
+                }
+            }
+
+            DragonSPSetKeyBinding(aState.keyMap, aKeyCode, newAction);
+            DragonSPSaveKeyMap(aState.keyMap);
+            aState.waitingForKey = EFalse;
+            return;
+        }
+
         const TDragonSPKeyAction action =
             DragonSPFindKeyAction(aState.keyMap, aKeyCode);
 
@@ -599,6 +705,14 @@ namespace
         case EDragonSPKeySelect:
             if (aState.exitDialog)
                 aState.running = EFalse;
+            else if (aState.settingsVisible)
+                aState.waitingForKey = ETrue;
+            else if (aState.menuVisible && aState.selectedMenu == 4)
+            {
+                aState.settingsVisible = ETrue;
+                aState.waitingForKey = EFalse;
+                aState.selectedBinding = 0;
+            }
             else
                 aState.menuVisible = EFalse;
             break;
@@ -606,6 +720,10 @@ namespace
         case EDragonSPKeyBack:
             if (aState.exitDialog)
                 aState.exitDialog = EFalse;
+            else if (aState.waitingForKey)
+                aState.waitingForKey = EFalse;
+            else if (aState.settingsVisible)
+                aState.settingsVisible = EFalse;
             else if (aState.menuVisible)
                 aState.menuVisible = EFalse;
             else
