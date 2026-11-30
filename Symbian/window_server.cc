@@ -1,5 +1,6 @@
 
 #include "window_server.h"
+#include "key_mapping.h"
 
 #include <e32base.h>
 #include <w32std.h>
@@ -21,6 +22,7 @@ namespace
         TBool menuVisible;
         TBool exitDialog;
         TBool running;
+        TDragonSPKeyMap keyMap;
 
         TDragonSPState()
             : selectedMenu(0),
@@ -28,6 +30,8 @@ namespace
               exitDialog(EFalse),
               running(ETrue)
         {
+            DragonSPDefaultKeyMap(keyMap);
+            DragonSPLoadKeyMap(keyMap);
         }
     };
 
@@ -578,6 +582,74 @@ namespace
         }
     }
 
+    void HandlePhysicalKey(
+        TDragonSPState& aState,
+        TInt aKeyCode)
+    {
+        const TDragonSPKeyAction action =
+            DragonSPFindKeyAction(aState.keyMap, aKeyCode);
+
+        switch (action)
+        {
+        case EDragonSPKeyMenu:
+            aState.menuVisible = !aState.menuVisible;
+            aState.exitDialog = EFalse;
+            break;
+
+        case EDragonSPKeySelect:
+            if (aState.exitDialog)
+                aState.running = EFalse;
+            else
+                aState.menuVisible = EFalse;
+            break;
+
+        case EDragonSPKeyBack:
+            if (aState.exitDialog)
+                aState.exitDialog = EFalse;
+            else if (aState.menuVisible)
+                aState.menuVisible = EFalse;
+            else
+                aState.exitDialog = ETrue;
+            break;
+
+        case EDragonSPKeyLeft:
+            aState.selectedMenu =
+                (aState.selectedMenu + 6) % 7;
+            aState.menuVisible = ETrue;
+            break;
+
+        case EDragonSPKeyRight:
+            aState.selectedMenu =
+                (aState.selectedMenu + 1) % 7;
+            aState.menuVisible = ETrue;
+            break;
+
+        case EDragonSPKeyUp:
+            aState.selectedMenu =
+                (aState.selectedMenu + 3) % 7;
+            aState.menuVisible = ETrue;
+            break;
+
+        case EDragonSPKeyDown:
+            aState.selectedMenu =
+                (aState.selectedMenu + 4) % 7;
+            aState.menuVisible = ETrue;
+            break;
+
+        // Tombol GBA disediakan untuk integrasi input emulator.
+        // Belum menjalankan aksi karena core emulasi belum terhubung.
+        case EDragonSPKeyGbaA:
+        case EDragonSPKeyGbaB:
+        case EDragonSPKeyGbaStart:
+        case EDragonSPKeyGbaSelect:
+        case EDragonSPKeyGbaL:
+        case EDragonSPKeyGbaR:
+        case EDragonSPKeyNone:
+        default:
+            break;
+        }
+    }
+
     TInt RunWindow(
         RWsSession& aSession,
         CWsScreenDevice& aScreen,
@@ -633,9 +705,14 @@ namespace
                 TWsEvent event;
                 aSession.GetEvent(event);
 
-                if (event.Handle() == 2 &&
-                    event.Type() == EEventPointer &&
-                    event.Pointer()->iType == TPointerEvent::EButton1Down)
+                if (event.Type() == EEventKey)
+                {
+                    HandlePhysicalKey(state, event.Key()->iCode);
+                    window.Invalidate();
+                }
+                else if (event.Handle() == 2 &&
+                         event.Type() == EEventPointer &&
+                         event.Pointer()->iType == TPointerEvent::EButton1Down)
                 {
                     const TPoint position = event.Pointer()->iPosition;
 
