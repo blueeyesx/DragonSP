@@ -1,0 +1,21 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "symbian-pic",
+      "displayName": "DragonSP Symbian ARMv6",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.symbian/cmake",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "SYMBIAN_TARGET_ARCH": "armv6"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "symbian-pic",
+      "configurePreset": "symbian-pic"
+    }
+  ]
+}
