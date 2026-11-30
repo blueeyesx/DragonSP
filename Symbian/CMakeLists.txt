@@ -10,6 +10,7 @@ symbian_add_executable(
     app.cc
     window_server.cc
     key_mapping.cc
+    wallpaper_manager.cc
 )
 
 target_link_libraries(
