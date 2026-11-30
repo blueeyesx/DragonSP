@@ -53,6 +53,7 @@ jobs:
         run: |
           symbian sdk install "$RUNNER_TEMP/symbian-sdk" \
             --archive "$RUNNER_TEMP/symbian-sdk.tar.gz"
+          echo "$RUNNER_TEMP/symbian-sdk/bin" >> "$GITHUB_PATH"
 
       - name: Build DragonSP E32 executable
         run: symbian build --project Symbian --output Symbian/.symbian/build
