@@ -1,10 +1,13 @@
-name: DragonSP - Source CI
+name: DragonSP - Source and Symbian ARMv6 CI
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   linux-source-check:
@@ -22,3 +25,54 @@ jobs:
 
       - name: Startup check
         run: ./build/dragonsp
+
+  symbian-armv6:
+    name: Build Nokia E6 Symbian Anna ARMv6 and SIS
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Symbian platform tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "symbian-platform==0.3.0"
+
+      - name: Download ARMv6 Symbian SDK
+        run: |
+          curl --fail --location --retry 3 \
+            "https://github.com/hpnkv/symbian-platform/releases/download/v0.3.0/symbian-sdk-0.3.0-linux-x86_64.tar.gz" \
+            --output "$RUNNER_TEMP/symbian-sdk.tar.gz"
+
+      - name: Install ARMv6 Symbian SDK
+        run: |
+          symbian sdk install "$RUNNER_TEMP/symbian-sdk" \
+            --archive "$RUNNER_TEMP/symbian-sdk.tar.gz"
+
+      - name: Build DragonSP E32 executable
+        run: symbian app build --project Symbian
+
+      - name: Inspect E32 executable
+        run: |
+          symbian inspect --format e32 \
+            Symbian/.symbian/build/DragonSP.exe
+
+      - name: Package DragonSP SIS
+        run: |
+          symbian package --project Symbian \
+            --artifact Symbian/.symbian/build/DragonSP.exe \
+            --output Symbian/.symbian/package
+          symbian inspect --format sis Symbian/.symbian/package/DragonSP.sis
+
+      - name: Upload Nokia E6 installation package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonSP-Nokia-E6-ARMv6-SIS
+          path: Symbian/.symbian/package/DragonSP.sis
+          if-no-files-found: error
+          retention-days: 14
