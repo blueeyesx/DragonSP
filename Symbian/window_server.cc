@@ -1,6 +1,7 @@
 
 #include "window_server.h"
 #include "key_mapping.h"
+#include "wallpaper_manager.h"
 
 #include <e32base.h>
 #include <w32std.h>
@@ -27,6 +28,7 @@ namespace
         TInt selectedBinding;
         TInt selectedSettingPage;
         TDragonSPKeyMap keyMap;
+        TDragonSPWallpaperSettings wallpaper;
 
         TDragonSPState()
             : selectedMenu(0),
@@ -39,6 +41,8 @@ namespace
               selectedSettingPage(-1)
         {
             DragonSPDefaultKeyMap(keyMap);
+            DragonSPDefaultWallpaper(wallpaper);
+            DragonSPLoadWallpaper(wallpaper);
             DragonSPLoadKeyMap(keyMap);
         }
     };
@@ -369,7 +373,7 @@ namespace
         TInt aHeight,
         const TDragonSPState& aState)
     {
-        FillRect(aGc, 0, 0, aWidth, aHeight, KBackground);
+        DragonSPDrawWallpaper(aGc, aWidth, aHeight, aState.wallpaper);
 
         // Header.
         FillRect(aGc, 0, 0, aWidth, 54, KDark);
@@ -532,6 +536,32 @@ namespace
                     DrawTextBitmap(aGc, details[i], 30, y + 25, 1, KMuted);
                 }
                 DrawTextBitmap(aGc, "TOUCH A SECTION TO OPEN", 20,
+                    aHeight - 75, 1, KMuted);
+            }
+            else if (aState.selectedSettingPage == 1)
+            {
+                DrawTextBitmap(aGc, "WALLPAPER MANAGER", 20, 76, 1, KCyan);
+                const char* wallpaperNames[3] =
+                {
+                    "DRAGON THEME",
+                    "MIDNIGHT BLUE",
+                    "AURORA CYAN"
+                };
+                const char* wallpaperInfo[3] =
+                {
+                    "BUILT IN LOW CPU THEME",
+                    "DARK BLUE BACKGROUND",
+                    "CYAN GREEN ACCENT"
+                };
+                for (TInt i = 0; i < 3; ++i)
+                {
+                    const TInt y = 112 + i * 42;
+                    FillRect(aGc, 18, y, aWidth - 36, 36,
+                        (aState.wallpaper.selected == i) ? KBlue : KPanel);
+                    DrawTextBitmap(aGc, wallpaperNames[i], 30, y + 6, 1, KWhite);
+                    DrawTextBitmap(aGc, wallpaperInfo[i], 30, y + 21, 1, KMuted);
+                }
+                DrawTextBitmap(aGc, "SELECT A BUILT IN THEME", 20,
                     aHeight - 75, 1, KMuted);
             }
             else if (aState.selectedSettingPage == 3)
@@ -701,6 +731,16 @@ namespace
                         aState.selectedBinding = row;
                         aState.selectedSettingPage = row;
                     }
+                }
+            }
+            else if (aState.selectedSettingPage == 1 &&
+                     aY >= 112 && aY < 112 + 3 * 42)
+            {
+                const TInt choice = (aY - 112) / 42;
+                if (choice >= 0 && choice < EDragonSPWallpaperCount)
+                {
+                    aState.wallpaper.selected = choice;
+                    DragonSPSaveWallpaper(aState.wallpaper);
                 }
             }
             else if (aState.selectedSettingPage == 3 &&
