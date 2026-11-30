@@ -25,6 +25,7 @@ namespace
         TBool settingsVisible;
         TBool waitingForKey;
         TInt selectedBinding;
+        TInt selectedSettingPage;
         TDragonSPKeyMap keyMap;
 
         TDragonSPState()
@@ -34,7 +35,8 @@ namespace
               running(ETrue),
               settingsVisible(EFalse),
               waitingForKey(EFalse),
-              selectedBinding(0)
+              selectedBinding(0),
+              selectedSettingPage(-1)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPLoadKeyMap(keyMap);
@@ -502,50 +504,110 @@ namespace
         {
             FillRect(aGc, 0, 54, aWidth, aHeight - 108, KBackground);
             FillRect(aGc, 12, 62, aWidth - 24, 2, KCyan);
-            DrawTextBitmap(aGc, "SETTINGS KEY MAPPING", 20, 76, 1, KCyan);
 
-            const char* actions[13] =
+            if (aState.selectedSettingPage < 0)
             {
-                "MENU", "SELECT", "BACK", "UP", "DOWN", "LEFT", "RIGHT",
-                "GBA A", "GBA B", "GBA START", "GBA SELECT", "GBA L", "GBA R"
-            };
+                DrawTextBitmap(aGc, "SETTINGS", 20, 76, 1, KCyan);
 
-            for (TInt i = 0; i < 13; ++i)
-            {
-                const TInt y = 101 + i * 18;
-                const TDragonSPKeyAction action =
-                    (TDragonSPKeyAction)(i + EDragonSPKeyMenu);
-                TInt keyCode = 0;
-                for (TInt j = 0; j < aState.keyMap.count; ++j)
+                const char* sections[5] =
                 {
-                    if (aState.keyMap.bindings[j].action == action)
+                    "DISPLAY", "WALLPAPER", "AUDIO", "INPUT", "SYSTEM"
+                };
+
+                const char* details[5] =
+                {
+                    "SCREEN RATIO AND SCALING",
+                    "STATIC AND ANIMATED BACKGROUND",
+                    "VOLUME AND SOUND MODE",
+                    "KEYBOARD AND TOUCH CONTROLS",
+                    "LANGUAGE AND FONT SIZE"
+                };
+
+                for (TInt i = 0; i < 5; ++i)
+                {
+                    const TInt y = 105 + i * 54;
+                    FillRect(aGc, 18, y, aWidth - 36, 46,
+                        (i == aState.selectedBinding) ? KBlue : KPanel);
+                    DrawTextBitmap(aGc, sections[i], 30, y + 8, 1, KWhite);
+                    DrawTextBitmap(aGc, details[i], 30, y + 25, 1, KMuted);
+                }
+                DrawTextBitmap(aGc, "TOUCH A SECTION TO OPEN", 20,
+                    aHeight - 75, 1, KMuted);
+            }
+            else if (aState.selectedSettingPage == 3)
+            {
+                DrawTextBitmap(aGc, "INPUT KEY MAPPING", 20, 76, 1, KCyan);
+
+                const char* actions[13] =
+                {
+                    "MENU", "SELECT", "BACK", "UP", "DOWN", "LEFT", "RIGHT",
+                    "GBA A", "GBA B", "GBA START", "GBA SELECT", "GBA L", "GBA R"
+                };
+
+                for (TInt i = 0; i < 13; ++i)
+                {
+                    const TInt y = 101 + i * 18;
+                    const TDragonSPKeyAction action =
+                        (TDragonSPKeyAction)(i + EDragonSPKeyMenu);
+                    TInt keyCode = 0;
+                    for (TInt j = 0; j < aState.keyMap.count; ++j)
                     {
-                        keyCode = aState.keyMap.bindings[j].keyCode;
-                        break;
+                        if (aState.keyMap.bindings[j].action == action)
+                        {
+                            keyCode = aState.keyMap.bindings[j].keyCode;
+                            break;
+                        }
+                    }
+
+                    FillRect(aGc, 14, y - 2, aWidth - 28, 16,
+                        (i == aState.selectedBinding) ? KBlue : KPanel);
+                    DrawTextBitmap(aGc, actions[i], 22, y + 2, 1, KWhite);
+                    if (keyCode > 0 && keyCode < 128)
+                    {
+                        char keyLabel[2];
+                        keyLabel[0] = (char)keyCode;
+                        keyLabel[1] = 0;
+                        DrawTextBitmap(aGc, keyLabel, aWidth - 42, y + 2, 1, KCyan);
+                    }
+                    else
+                    {
+                        DrawTextBitmap(aGc, "-", aWidth - 42, y + 2, 1, KCyan);
                     }
                 }
 
-                FillRect(aGc, 14, y - 2, aWidth - 28, 16,
-                    (i == aState.selectedBinding) ? KBlue : KPanel);
-                DrawTextBitmap(aGc, actions[i], 22, y + 2, 1, KWhite);
-                if (keyCode > 0 && keyCode < 128)
-                {
-                    char keyLabel[2];
-                    keyLabel[0] = (char)keyCode;
-                    keyLabel[1] = 0;
-                    DrawTextBitmap(aGc, keyLabel, aWidth - 42, y + 2, 1, KCyan);
-                }
-                else
-                {
-                    DrawTextBitmap(aGc, "-", aWidth - 42, y + 2, 1, KCyan);
-                }
+                DrawTextBitmap(aGc,
+                    aState.waitingForKey ? "PRESS A KEY NOW" : "TOUCH ROW TO CHANGE KEY",
+                    20, aHeight - 75, 1, aState.waitingForKey ? KCyan : KMuted);
             }
-
-            DrawTextBitmap(aGc,
-                aState.waitingForKey ? "PRESS A KEY NOW" : "PILIH ROW THEN PRESS PILIH",
-                20, aHeight - 75, 1, aState.waitingForKey ? KCyan : KMuted);
+            else
+            {
+                const char* pageTitles[5] =
+                {
+                    "DISPLAY SETTINGS",
+                    "WALLPAPER SETTINGS",
+                    "AUDIO SETTINGS",
+                    "INPUT SETTINGS",
+                    "SYSTEM SETTINGS"
+                };
+                const char* pageInfo[5] =
+                {
+                    "RATIO SCALE ORIENTATION",
+                    "DRAGON THEME GIF PNG JPG BMP",
+                    "VOLUME MONO STEREO",
+                    "KEYBOARD AND TOUCH MAPPING",
+                    "LANGUAGE FONT SIZE ABOUT"
+                };
+                DrawTextBitmap(aGc, pageTitles[aState.selectedSettingPage],
+                    20, 76, 1, KCyan);
+                FillRect(aGc, 18, 112, aWidth - 36, 92, KPanel);
+                DrawTextBitmap(aGc, pageInfo[aState.selectedSettingPage],
+                    30, 132, 1, KWhite);
+                DrawTextBitmap(aGc, "OPTIONS WILL BE CONFIGURABLE HERE",
+                    30, 158, 1, KMuted);
+                DrawTextBitmap(aGc, "BACKSPACE OR KELUAR TO RETURN",
+                    20, aHeight - 75, 1, KMuted);
+            }
         }
-
         if (aState.exitDialog)
         {
             const TInt boxWidth = aWidth - 100;
@@ -613,6 +675,7 @@ namespace
                 {
                     aState.settingsVisible = EFalse;
                     aState.waitingForKey = EFalse;
+                    aState.selectedSettingPage = -1;
                 }
                 else
                 {
@@ -628,9 +691,22 @@ namespace
 
         if (aState.settingsVisible)
         {
-            if (aY >= 99 && aY < 99 + 13 * 18)
+            if (aState.selectedSettingPage < 0)
             {
-                TInt row = (aY - 99) / 18;
+                if (aY >= 105 && aY < 105 + 5 * 54)
+                {
+                    const TInt row = (aY - 105) / 54;
+                    if (row >= 0 && row < 5)
+                    {
+                        aState.selectedBinding = row;
+                        aState.selectedSettingPage = row;
+                    }
+                }
+            }
+            else if (aState.selectedSettingPage == 3 &&
+                     aY >= 99 && aY < 99 + 13 * 18)
+            {
+                const TInt row = (aY - 99) / 18;
                 if (row >= 0 && row < 13)
                 {
                     aState.selectedBinding = row;
@@ -659,6 +735,7 @@ namespace
                     aState.settingsVisible = ETrue;
                     aState.waitingForKey = EFalse;
                     aState.selectedBinding = 0;
+                    aState.selectedSettingPage = -1;
                 }
             }
         }
@@ -712,6 +789,7 @@ namespace
                 aState.settingsVisible = ETrue;
                 aState.waitingForKey = EFalse;
                 aState.selectedBinding = 0;
+                aState.selectedSettingPage = -1;
             }
             else
                 aState.menuVisible = EFalse;
@@ -722,6 +800,8 @@ namespace
                 aState.exitDialog = EFalse;
             else if (aState.waitingForKey)
                 aState.waitingForKey = EFalse;
+            else if (aState.settingsVisible && aState.selectedSettingPage >= 0)
+                aState.selectedSettingPage = -1;
             else if (aState.settingsVisible)
                 aState.settingsVisible = EFalse;
             else if (aState.menuVisible)
