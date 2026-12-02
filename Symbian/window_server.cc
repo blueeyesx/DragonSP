@@ -68,6 +68,8 @@ namespace
         TBool waitingForKey;
         TInt selectedBinding;
         TInt selectedSettingPage;
+        TInt selectedSettingOption;
+        TInt dialogFocus;
         TInt language; // 0 = English, 1 = Bahasa Indonesia
         TDragonSPKeyMap keyMap;
         TDragonSPWallpaperSettings wallpaper;
@@ -85,6 +87,8 @@ namespace
               waitingForKey(EFalse),
               selectedBinding(0),
               selectedSettingPage(-1),
+              selectedSettingOption(0),
+              dialogFocus(0),
               language(0)
         {
             DragonSPDefaultKeyMap(keyMap);
@@ -129,44 +133,58 @@ namespace
     // so D-pad navigation can cross between every home-screen region.
     void MoveGlobalFocus(TDragonSPState& aState, TDragonSPKeyAction aDirection)
     {
+        // Modal layers own focus while visible. Directional movement never
+        // activates an item; Select is the only activation command.
+        if (aState.exitDialog)
+        {
+            if (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight)
+                aState.dialogFocus = 1 - aState.dialogFocus;
+            return;
+        }
+
         if (aState.settingsVisible)
         {
+            if (aState.waitingForKey) return;
             if (aState.selectedSettingPage < 0)
             {
-                if (aDirection == EDragonSPKeyUp)
-                    aState.selectedBinding = (aState.selectedBinding + 5) % 6;
-                else if (aDirection == EDragonSPKeyDown)
-                    aState.selectedBinding = (aState.selectedBinding + 1) % 6;
-                return;
+                // Six settings categories in a 2-column, 3-row focus grid.
+                TInt row = aState.selectedBinding / 2;
+                TInt col = aState.selectedBinding % 2;
+                if (aDirection == EDragonSPKeyLeft) col = (col + 1) % 2;
+                else if (aDirection == EDragonSPKeyRight) col = (col + 1) % 2;
+                else if (aDirection == EDragonSPKeyUp) row = (row + 2) % 3;
+                else if (aDirection == EDragonSPKeyDown) row = (row + 1) % 3;
+                aState.selectedBinding = row * 2 + col;
             }
-            if (aState.selectedSettingPage == 5 &&
-                (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight))
+            else if (aState.selectedSettingPage == 5)
             {
-                aState.language = (aDirection == EDragonSPKeyLeft) ? 1 : 0;
-                SaveLanguage(aState.language);
+                // Language choice is focused by arrows and applied only by OK.
+                if (aDirection == EDragonSPKeyLeft)
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 2) % 3;
+                else if (aDirection == EDragonSPKeyRight)
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 1) % 3;
+                else if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
+                    aState.selectedSettingOption = 2;
+            }
+            else
+            {
+                // Other setting subpages currently expose one actionable
+                // Back row; up/down and left/right keep focus reachable.
+                aState.selectedSettingOption = 0;
+                if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
+                    aState.selectedSettingOption = 0;
             }
             return;
         }
 
-        static const TInt nodeArea[13] = {
-            0,0,0, 1,1,1,1, 2,2,2,2, 3,3
-        };
-        static const TInt nodeIndex[13] = {
-            0,1,2, 0,1,2,3, 0,1,2,3, 0,1
-        };
-        static const TInt nodeX[13] = {
-            44,96,152, 43,117,191,265, 79,132,185,238, 44,276
-        };
-        static const TInt nodeY[13] = {
-            59,59,59, 128,128,128,128, 199,199,199,199, 226,226
-        };
-
+        static const TInt nodeArea[13] = {0,0,0, 1,1,1,1, 2,2,2,2, 3,3};
+        static const TInt nodeIndex[13] = {0,1,2, 0,1,2,3, 0,1,2,3, 0,1};
+        static const TInt nodeX[13] = {44,96,152, 43,117,191,265, 79,132,185,238, 44,276};
+        static const TInt nodeY[13] = {59,59,59, 128,128,128,128, 199,199,199,199, 226,226};
         TInt current = -1;
         for (TInt i = 0; i < 13; ++i)
-            if (nodeArea[i] == aState.focusArea && nodeIndex[i] == aState.focusIndex)
-                current = i;
+            if (nodeArea[i] == aState.focusArea && nodeIndex[i] == aState.focusIndex) current = i;
         if (current < 0) current = 3;
-
         TInt best = -1;
         TInt bestScore = 0x7fffffff;
         for (TInt i = 0; i < 13; ++i)
@@ -174,24 +192,17 @@ namespace
             if (i == current) continue;
             const TInt dx = nodeX[i] - nodeX[current];
             const TInt dy = nodeY[i] - nodeY[current];
-            TBool inDirection = EFalse;
-            TInt primary = 0;
-            TInt secondary = 0;
-            if (aDirection == EDragonSPKeyLeft && dx < 0)
-                { inDirection = ETrue; primary = -dx; secondary = dy; }
-            else if (aDirection == EDragonSPKeyRight && dx > 0)
-                { inDirection = ETrue; primary = dx; secondary = dy; }
-            else if (aDirection == EDragonSPKeyUp && dy < 0)
-                { inDirection = ETrue; primary = -dy; secondary = dx; }
-            else if (aDirection == EDragonSPKeyDown && dy > 0)
-                { inDirection = ETrue; primary = dy; secondary = dx; }
-            if (!inDirection) continue;
+            TBool eligible = EFalse;
+            TInt primary = 0, secondary = 0;
+            if (aDirection == EDragonSPKeyLeft && dx < 0) { eligible = ETrue; primary = -dx; secondary = dy; }
+            else if (aDirection == EDragonSPKeyRight && dx > 0) { eligible = ETrue; primary = dx; secondary = dy; }
+            else if (aDirection == EDragonSPKeyUp && dy < 0) { eligible = ETrue; primary = -dy; secondary = dx; }
+            else if (aDirection == EDragonSPKeyDown && dy > 0) { eligible = ETrue; primary = dy; secondary = dx; }
+            if (!eligible) continue;
             if (secondary < 0) secondary = -secondary;
-            // Favor the closest row/column, while allowing diagonal jumps.
             const TInt score = primary * primary + secondary * secondary * 2;
             if (score < bestScore) { bestScore = score; best = i; }
         }
-        // Wrap only when no control exists in the requested direction.
         if (best < 0)
         {
             for (TInt i = 0; i < 13; ++i)
@@ -199,10 +210,8 @@ namespace
                 if (i == current) continue;
                 const TInt dx = nodeX[i] - nodeX[current];
                 const TInt dy = nodeY[i] - nodeY[current];
-                const TInt primary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ?
-                    (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
-                const TInt secondary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ?
-                    (dy < 0 ? -dy : dy) : (dx < 0 ? -dx : dx);
+                const TInt primary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
+                const TInt secondary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ? (dy < 0 ? -dy : dy) : (dx < 0 ? -dx : dx);
                 const TInt score = primary * primary + secondary * secondary * 2;
                 if (score < bestScore) { bestScore = score; best = i; }
             }
@@ -687,15 +696,19 @@ namespace
                 if (aState.selectedSettingPage == 5)
                 {
                     DrawTextBitmap(aGc, aState.language ? "PILIH BAHASA" : "SELECT LANGUAGE", 22 * sx, 98 * sy, fs, KCyan);
-                    FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc, aState.language == 1 ? KBlue : KPanelLight);
-                    FillRoundRect(aGc, 154 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc, aState.language == 0 ? KBlue : KPanelLight);
+                    FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
+                                  aState.selectedSettingOption == 0 ? KCyan : (aState.language == 1 ? KBlue : KPanelLight));
+                    FillRoundRect(aGc, 154 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
+                                  aState.selectedSettingOption == 1 ? KCyan : (aState.language == 0 ? KBlue : KPanelLight));
                     DrawTextBitmap(aGc, "INDONESIA", 28 * sx, 125 * sy, fs, KWhite);
                     DrawTextBitmap(aGc, "ENGLISH", 184 * sx, 125 * sy, fs, KWhite);
                     DrawTextBitmap(aGc, aState.language ? "KIRI / KANAN UNTUK MEMILIH" : "LEFT / RIGHT TO CHANGE", 20 * sx, 166 * sy, fs, KMuted);
                 }
                 else
                     DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
-                DrawTextBitmap(aGc, aState.language ? "KEMBALI UNTUK KELUAR" : "BACK TO RETURN", 20 * sx, 190 * sy, fs, KMuted);
+                FillRoundRect(aGc, 12 * sx, 178 * sy, 92 * sx, 22 * sy, 7 * sc,
+                              (aState.selectedSettingPage == 5 && aState.selectedSettingOption == 2) ? KCyan : KPanel);
+                DrawTextBitmap(aGc, aState.language ? "KEMBALI" : "BACK", 22 * sx, 186 * sy, fs, KWhite);
             }
         }
 
@@ -708,8 +721,16 @@ namespace
             FillRoundRect(aGc, boxX, boxY, boxWidth, boxHeight, 9 * sc, KCyan);
             FillRoundRect(aGc, boxX + 2 * sx, boxY + 2 * sy,
                           boxWidth - 4 * sx, boxHeight - 4 * sy, 8 * sc, KPanel);
-            DrawTextBitmap(aGc, "EXIT DRAGONSP", boxX + 12 * sx,
-                           boxY + 12 * sy, fs, KWhite);
+            DrawTextBitmap(aGc, aState.language ? "KELUAR DARI DRAGONSP?" : "EXIT DRAGONSP?",
+                           boxX + 12 * sx, boxY + 9 * sy, fs, KWhite);
+            FillRoundRect(aGc, boxX + 10 * sx, boxY + 29 * sy, 92 * sx, 16 * sy,
+                          6 * sc, aState.dialogFocus == 0 ? KCyan : KPanelLight);
+            FillRoundRect(aGc, boxX + 112 * sx, boxY + 29 * sy, 92 * sx, 16 * sy,
+                          6 * sc, aState.dialogFocus == 1 ? KCyan : KPanelLight);
+            DrawTextBitmap(aGc, aState.language ? "YA" : "YES", boxX + 43 * sx,
+                           boxY + 33 * sy, fs, KWhite);
+            DrawTextBitmap(aGc, aState.language ? "BATAL" : "CANCEL", boxX + 139 * sx,
+                           boxY + 33 * sy, fs, KWhite);
         }
     }
 
@@ -856,11 +877,14 @@ namespace
         // center/select key as EKeyDevice3 rather than EKeyEnter. A saved
         // custom key map may also predate this alias, so always recognize
         // the platform key directly as a safe fallback.
-        if (action == EDragonSPKeyNone &&
-            (aKeyCode == EKeyDevice3 || aKeyCode == EKeyEnter))
-        {
+        // Always preserve the Nokia/S60 navigation keys even when an old
+        // custom keymap file exists and does not contain these aliases.
+        if (aKeyCode == EKeyDevice3 || aKeyCode == EKeyEnter)
             action = EDragonSPKeySelect;
-        }
+        else if (aKeyCode == EKeyUpArrow) action = EDragonSPKeyUp;
+        else if (aKeyCode == EKeyDownArrow) action = EDragonSPKeyDown;
+        else if (aKeyCode == EKeyLeftArrow) action = EDragonSPKeyLeft;
+        else if (aKeyCode == EKeyRightArrow) action = EDragonSPKeyRight;
 
         switch (action)
         {
@@ -871,16 +895,29 @@ namespace
 
         case EDragonSPKeySelect:
             if (aState.exitDialog)
-                aState.running = EFalse;
+            {
+                if (aState.dialogFocus == 0) aState.running = EFalse;
+                else aState.exitDialog = EFalse;
+            }
             else if (aState.settingsVisible && aState.selectedSettingPage == 5)
             {
-                aState.language = aState.language ? 0 : 1;
-                SaveLanguage(aState.language);
+                if (aState.selectedSettingOption == 2)
+                    aState.selectedSettingPage = -1;
+                else
+                {
+                    aState.language = aState.selectedSettingOption == 0 ? 1 : 0;
+                    SaveLanguage(aState.language);
+                }
             }
             else if (aState.settingsVisible && aState.selectedSettingPage < 0)
+            {
                 aState.selectedSettingPage = aState.selectedBinding;
+                aState.selectedSettingOption = 0;
+            }
             else if (aState.settingsVisible && aState.selectedSettingPage == 3)
                 aState.waitingForKey = ETrue;
+            else if (aState.settingsVisible && aState.selectedSettingPage >= 0)
+                aState.selectedSettingPage = -1;
             else if (aState.focusArea == 3 && aState.focusIndex == 1)
                 aState.exitDialog = ETrue;
             else if (aState.focusArea == 3 && aState.focusIndex == 0)
@@ -906,7 +943,10 @@ namespace
             else if (aState.waitingForKey)
                 aState.waitingForKey = EFalse;
             else if (aState.settingsVisible && aState.selectedSettingPage >= 0)
+            {
                 aState.selectedSettingPage = -1;
+                aState.selectedSettingOption = 0;
+            }
             else if (aState.settingsVisible)
                 aState.settingsVisible = EFalse;
             else if (aState.menuVisible)
