@@ -5,6 +5,7 @@
 
 #include <e32base.h>
 #include <w32std.h>
+#include <f32file.h>
 
 namespace
 {
@@ -16,6 +17,40 @@ namespace
     const TUint KWhite      = 0x00FFFFFF;
     const TUint KMuted      = 0x0097B2CE;
     const TUint KDark       = 0x000A1220;
+
+    _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
+    _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
+
+    void LoadLanguage(TInt& aLanguage)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        RFile file;
+        if (file.Open(fs, KLanguageFile, EFileRead | EFileShareReadersOnly) == KErrNone)
+        {
+            TBuf8<4> data;
+            if (file.Read(data) == KErrNone && data.Length() > 0)
+                aLanguage = (data[0] == '1') ? 1 : 0;
+            file.Close();
+        }
+        fs.Close();
+    }
+
+    void SaveLanguage(TInt aLanguage)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        fs.MkDirAll(KLanguageFolder);
+        RFile file;
+        if (file.Replace(fs, KLanguageFile, EFileWrite | EFileShareExclusive) == KErrNone)
+        {
+            TBuf8<1> data;
+            data.Append((TUint8)(aLanguage ? '1' : '0'));
+            file.Write(data);
+            file.Close();
+        }
+        fs.Close();
+    }
 
     struct TDragonSPState
     {
@@ -33,6 +68,7 @@ namespace
         TBool waitingForKey;
         TInt selectedBinding;
         TInt selectedSettingPage;
+        TInt language; // 0 = English, 1 = Bahasa Indonesia
         TDragonSPKeyMap keyMap;
         TDragonSPWallpaperSettings wallpaper;
 
@@ -48,12 +84,14 @@ namespace
               settingsVisible(EFalse),
               waitingForKey(EFalse),
               selectedBinding(0),
-              selectedSettingPage(-1)
+              selectedSettingPage(-1),
+              language(0)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPDefaultWallpaper(wallpaper);
             DragonSPLoadWallpaper(wallpaper);
             DragonSPLoadKeyMap(keyMap);
+            LoadLanguage(language);
         }
     };
 
@@ -86,6 +124,9 @@ namespace
         }
     }
 
+    // Focus nodes use logical 320x240 screen coordinates. Directional
+    // movement selects the nearest control in the requested half-plane,
+    // so D-pad navigation can cross between every home-screen region.
     void MoveGlobalFocus(TDragonSPState& aState, TDragonSPKeyAction aDirection)
     {
         if (aState.settingsVisible)
@@ -93,46 +134,80 @@ namespace
             if (aState.selectedSettingPage < 0)
             {
                 if (aDirection == EDragonSPKeyUp)
-                    aState.selectedBinding = (aState.selectedBinding + 4) % 5;
+                    aState.selectedBinding = (aState.selectedBinding + 5) % 6;
                 else if (aDirection == EDragonSPKeyDown)
-                    aState.selectedBinding = (aState.selectedBinding + 1) % 5;
+                    aState.selectedBinding = (aState.selectedBinding + 1) % 6;
+                return;
+            }
+            if (aState.selectedSettingPage == 5 &&
+                (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight))
+            {
+                aState.language = (aDirection == EDragonSPKeyLeft) ? 1 : 0;
+                SaveLanguage(aState.language);
             }
             return;
         }
 
-        if (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight)
-        {
-            const TInt delta = aDirection == EDragonSPKeyLeft ? -1 : 1;
-            const TInt count = FocusCount(aState.focusArea);
-            TInt next = (aState.focusIndex + delta + count) % count;
-            SetFocus(aState, aState.focusArea, next);
-            return;
-        }
+        static const TInt nodeArea[13] = {
+            0,0,0, 1,1,1,1, 2,2,2,2, 3,3
+        };
+        static const TInt nodeIndex[13] = {
+            0,1,2, 0,1,2,3, 0,1,2,3, 0,1
+        };
+        static const TInt nodeX[13] = {
+            44,96,152, 43,117,191,265, 79,132,185,238, 44,276
+        };
+        static const TInt nodeY[13] = {
+            59,59,59, 128,128,128,128, 199,199,199,199, 226,226
+        };
 
-        if (aDirection == EDragonSPKeyUp)
+        TInt current = -1;
+        for (TInt i = 0; i < 13; ++i)
+            if (nodeArea[i] == aState.focusArea && nodeIndex[i] == aState.focusIndex)
+                current = i;
+        if (current < 0) current = 3;
+
+        TInt best = -1;
+        TInt bestScore = 0x7fffffff;
+        for (TInt i = 0; i < 13; ++i)
         {
-            if (aState.focusArea > 0)
-            {
-                const TInt target = aState.focusArea - 1;
-                TInt index = aState.focusIndex;
-                if (target == 0 && index > 2) index = 2;
-                SetFocus(aState, target, index);
-            }
-            else
-                SetFocus(aState, 3, 0);
+            if (i == current) continue;
+            const TInt dx = nodeX[i] - nodeX[current];
+            const TInt dy = nodeY[i] - nodeY[current];
+            TBool inDirection = EFalse;
+            TInt primary = 0;
+            TInt secondary = 0;
+            if (aDirection == EDragonSPKeyLeft && dx < 0)
+                { inDirection = ETrue; primary = -dx; secondary = dy; }
+            else if (aDirection == EDragonSPKeyRight && dx > 0)
+                { inDirection = ETrue; primary = dx; secondary = dy; }
+            else if (aDirection == EDragonSPKeyUp && dy < 0)
+                { inDirection = ETrue; primary = -dy; secondary = dx; }
+            else if (aDirection == EDragonSPKeyDown && dy > 0)
+                { inDirection = ETrue; primary = dy; secondary = dx; }
+            if (!inDirection) continue;
+            if (secondary < 0) secondary = -secondary;
+            // Favor the closest row/column, while allowing diagonal jumps.
+            const TInt score = primary * primary + secondary * secondary * 2;
+            if (score < bestScore) { bestScore = score; best = i; }
         }
-        else if (aDirection == EDragonSPKeyDown)
+        // Wrap only when no control exists in the requested direction.
+        if (best < 0)
         {
-            if (aState.focusArea < 3)
+            for (TInt i = 0; i < 13; ++i)
             {
-                const TInt target = aState.focusArea + 1;
-                TInt index = aState.focusIndex;
-                if (target == 3 && index > 1) index = 1;
-                SetFocus(aState, target, index);
+                if (i == current) continue;
+                const TInt dx = nodeX[i] - nodeX[current];
+                const TInt dy = nodeY[i] - nodeY[current];
+                const TInt primary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ?
+                    (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
+                const TInt secondary = (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight) ?
+                    (dy < 0 ? -dy : dy) : (dx < 0 ? -dx : dx);
+                const TInt score = primary * primary + secondary * secondary * 2;
+                if (score < bestScore) { bestScore = score; best = i; }
             }
-            else
-                SetFocus(aState, 0, 0);
         }
+        if (best >= 0) SetFocus(aState, nodeArea[best], nodeIndex[best]);
     }
 
     void FillRect(
@@ -498,13 +573,13 @@ namespace
         FillRect(aGc, 0, 0, aWidth, 38 * sy, 0x0010182C);
         FillRect(aGc, 0, 37 * sy, aWidth, 1 * sy, 0x003B526E);
         DrawTextBitmap(aGc, "DRAGONSP", 143 * sx, 8 * sy, fs, KMuted);
-        DrawTextBitmap(aGc, "GAME LIBRARY", 18 * sx, 27 * sy, fs + 1, KWhite);
+        DrawTextBitmap(aGc, aState.language ? "PUSTAKA GAME" : "GAME LIBRARY", 18 * sx, 27 * sy, fs + 1, KWhite);
 
         // View selector.
         FillRoundRect(aGc, 18 * sx, 49 * sy, 170 * sx, 20 * sy, 10 * sc, 0x00202B3D);
         const TInt viewX[3] = {20, 76, 119};
         const TInt viewW[3] = {48, 40, 67};
-        const char* viewNames[3] = {"GRID", "LIST", "ALL GAMES"};
+        const char* viewNames[3] = {"GRID", "LIST", aState.language ? "SEMUA GAME" : "ALL GAMES"};
         for (TInt v = 0; v < 3; ++v)
         {
             const TBool focused = (!aState.settingsVisible && aState.focusArea == 0 && aState.focusIndex == v);
@@ -562,9 +637,9 @@ namespace
         FillRoundRect(aGc, panelX, panelY, panelW, panelH, 9 * sc, 0x00202B3D);
         FillRoundRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
                       panelW - 4 * sx, panelH - 4 * sy, 8 * sc, 0x00192335);
-        DrawTextBitmap(aGc, "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
+        DrawTextBitmap(aGc, aState.language ? "MENU CEPAT" : "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
 
-        const char* menuItems[4] = {"LOAD", "CATEGORY", "CHEAT", "SETTINGS"};
+        const char* menuItems[4] = {aState.language ? "MUAT" : "LOAD", aState.language ? "KATEGORI" : "CATEGORY", "CHEAT", aState.language ? "PENGATURAN" : "SETTINGS"};
         const TUint menuColors[4] = {0x006A493B, 0x003D3B66, 0x00452A69, 0x002B3658};
         for (TInt i = 0; i < 4; ++i)
         {
@@ -586,31 +661,41 @@ namespace
                       menuFocused ? KCyan : 0x00313B54);
         FillRoundRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 9 * sc,
                       exitFocused ? KCyan : 0x00313B54);
-        DrawTextBitmap(aGc, "MENU", 25 * sx, 224 * sy, fs, KWhite);
-        DrawTextBitmap(aGc, "EXIT", (aWidth / sx - 58) * sx, 224 * sy, fs, KWhite);
+        DrawTextBitmap(aGc, aState.language ? "MENU" : "MENU", 25 * sx, 224 * sy, fs, KWhite);
+        DrawTextBitmap(aGc, aState.language ? "KELUAR" : "EXIT", (aWidth / sx - 58) * sx, 224 * sy, fs, KWhite);
 
         if (aState.settingsVisible)
         {
             FillRect(aGc, 0, 38 * sy, aWidth, aHeight - 38 * sy, KBackground);
-            DrawTextBitmap(aGc, "SETTINGS", 20 * sx, 48 * sy, fs + 1, KCyan);
+            DrawTextBitmap(aGc, aState.language ? "PENGATURAN" : "SETTINGS", 20 * sx, 48 * sy, fs + 1, KCyan);
             if (aState.selectedSettingPage < 0)
             {
-                const char* sections[5] = {"DISPLAY", "WALLPAPER", "AUDIO", "INPUT", "SYSTEM"};
-                for (TInt i = 0; i < 5; ++i)
+                const char* sections[6] = {aState.language ? "TAMPILAN" : "DISPLAY", aState.language ? "WALLPAPER" : "WALLPAPER", aState.language ? "AUDIO" : "AUDIO", aState.language ? "INPUT" : "INPUT", aState.language ? "SISTEM" : "SYSTEM", aState.language ? "BAHASA" : "LANGUAGE"};
+                for (TInt i = 0; i < 6; ++i)
                 {
-                    const TInt y = (65 + i * 29) * sy;
-                    FillRoundRect(aGc, 12 * sx, y, (aWidth / sx - 24) * sx, 25 * sy,
+                    const TInt y = (58 + i * 27) * sy;
+                    FillRoundRect(aGc, 12 * sx, y, (aWidth / sx - 24) * sx, 23 * sy,
                         7 * sc, i == aState.selectedBinding ? KBlue : KPanel);
                     DrawTextBitmap(aGc, sections[i], 20 * sx, y + 8 * sy, fs, KWhite);
                 }
             }
             else
             {
-                const char* titles[5] = {"DISPLAY SETTINGS", "WALLPAPER MANAGER", "AUDIO SETTINGS", "INPUT KEY MAPPING", "SYSTEM SETTINGS"};
+                const char* titles[6] = {aState.language ? "PENGATURAN TAMPILAN" : "DISPLAY SETTINGS", aState.language ? "PENGELOLA WALLPAPER" : "WALLPAPER MANAGER", aState.language ? "PENGATURAN AUDIO" : "AUDIO SETTINGS", aState.language ? "PENGATURAN TOMBOL" : "INPUT KEY MAPPING", aState.language ? "PENGATURAN SISTEM" : "SYSTEM SETTINGS", aState.language ? "PILIH BAHASA" : "LANGUAGE"};
                 DrawTextBitmap(aGc, titles[aState.selectedSettingPage], 20 * sx, 66 * sy, fs, KWhite);
                 FillRoundRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, 8 * sc, KPanel);
-                DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
-                DrawTextBitmap(aGc, "BACK TO RETURN", 20 * sx, 190 * sy, fs, KMuted);
+                if (aState.selectedSettingPage == 5)
+                {
+                    DrawTextBitmap(aGc, aState.language ? "PILIH BAHASA" : "SELECT LANGUAGE", 22 * sx, 98 * sy, fs, KCyan);
+                    FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc, aState.language == 1 ? KBlue : KPanelLight);
+                    FillRoundRect(aGc, 154 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc, aState.language == 0 ? KBlue : KPanelLight);
+                    DrawTextBitmap(aGc, "INDONESIA", 28 * sx, 125 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, "ENGLISH", 184 * sx, 125 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "KIRI / KANAN UNTUK MEMILIH" : "LEFT / RIGHT TO CHANGE", 20 * sx, 166 * sy, fs, KMuted);
+                }
+                else
+                    DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
+                DrawTextBitmap(aGc, aState.language ? "KEMBALI UNTUK KELUAR" : "BACK TO RETURN", 20 * sx, 190 * sy, fs, KMuted);
             }
         }
 
@@ -676,10 +761,10 @@ namespace
 
         if (aState.settingsVisible)
         {
-            if (aState.selectedSettingPage < 0 && y >= 65 && y < 210)
+            if (aState.selectedSettingPage < 0 && y >= 58 && y < 220)
             {
-                const TInt row = (y - 65) / 29;
-                if (row >= 0 && row < 5)
+                const TInt row = (y - 58) / 27;
+                if (row >= 0 && row < 6)
                 {
                     aState.selectedBinding = row;
                     aState.selectedSettingPage = row;
@@ -787,7 +872,14 @@ namespace
         case EDragonSPKeySelect:
             if (aState.exitDialog)
                 aState.running = EFalse;
-            else if (aState.settingsVisible)
+            else if (aState.settingsVisible && aState.selectedSettingPage == 5)
+            {
+                aState.language = aState.language ? 0 : 1;
+                SaveLanguage(aState.language);
+            }
+            else if (aState.settingsVisible && aState.selectedSettingPage < 0)
+                aState.selectedSettingPage = aState.selectedBinding;
+            else if (aState.settingsVisible && aState.selectedSettingPage == 3)
                 aState.waitingForKey = ETrue;
             else if (aState.focusArea == 3 && aState.focusIndex == 1)
                 aState.exitDialog = ETrue;
