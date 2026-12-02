@@ -577,6 +577,24 @@ namespace
         }
     }
 
+    void DrawGameTitle(CWindowGc& aGc, const TDesC& aName,
+                       TInt aX, TInt aY, TInt aScale, TUint aColor,
+                       TInt aMaxChars)
+    {
+        char label[32];
+        TInt count = aName.Length();
+        if (count > aMaxChars) count = aMaxChars;
+        if (count > 30) count = 30;
+        for (TInt i = 0; i < count; ++i)
+        {
+            TChar ch(aName[i]);
+            const TUint code = ch.GetUpperCase();
+            label[i] = (code >= 32 && code <= 126) ? (char)code : ' ';
+        }
+        label[count] = 0;
+        DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
+    }
+
     void DrawCard(
         CWindowGc& aGc,
         TInt aX,
@@ -717,53 +735,67 @@ namespace
         // The List selector switches the library to compact vertical rows:
         // a small cover at left and the game title at right.
         const TUint coverColors[4] = {0x00B64B25, 0x003B9B73, 0x00204B91, 0x002A285F};
-        const char* coverNames[4] = {"GAME 01", "GAME 02", "GAME 03", "GAME 04"};
         if (aState.selectedView == 1)
         {
-            for (TInt i = 0; i < 4; ++i)
+            const TInt listStart = aState.selectedGame > 3 ? aState.selectedGame - 3 : 0;
+            TInt listCount = aState.gameCount - listStart;
+            if (listCount > 4) listCount = 4;
+            for (TInt i = 0; i < listCount; ++i)
             {
+                const TInt gameIndex = listStart + i;
                 const TInt y = (94 + i * 19) * sy;
                 const TBool selected = (!aState.settingsVisible &&
-                    aState.focusArea == 1 && aState.focusIndex == i);
+                    aState.focusArea == 1 && aState.selectedGame == gameIndex);
                 FillRoundRect(aGc, 10 * sx, y, 300 * sx, 17 * sy,
                               5 * sc, selected ? KCyan : 0x00202B3D);
                 FillRoundRect(aGc, 12 * sx, y + sy, 25 * sx, 15 * sy,
-                              3 * sc, coverColors[i]);
+                              3 * sc, coverColors[gameIndex % 4]);
                 FillRect(aGc, 21 * sx, y + 4 * sy, 7 * sx, 8 * sy,
-                         i == 1 ? KCyan : 0x00E8C56A);
-                FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy,
-                         KWhite);
-                DrawTextBitmap(aGc, coverNames[i], 46 * sx, y + 6 * sy,
-                               fs, selected ? KWhite : KMuted);
+                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy, KWhite);
+                DrawGameTitle(aGc, aState.gameNames[gameIndex], 46 * sx,
+                              y + 6 * sy, fs, selected ? KWhite : KMuted, 30);
             }
+            if (aState.gameCount == 0)
+                DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 112 * sy, fs, KMuted);
         }
         else
         {
-            // Grid view keeps the existing four cover-style tiles.
+            // Grid is always 4x1; only its content window moves across the library.
             const TInt cardY = 96 * sy;
             const TInt cardW = 66 * sx;
             const TInt cardH = 64 * sy;
             const TInt gap = 8 * sx;
-            for (TInt i = 0; i < 4; ++i)
+            TInt visibleCount = aState.gameCount;
+            if (visibleCount > KVisibleGridGames) visibleCount = KVisibleGridGames;
+            for (TInt i = 0; i < visibleCount; ++i)
             {
+                const TInt gameIndex = aState.gridScrollOffset + i;
                 const TInt x = 10 * sx + i * (cardW + gap);
+                const TBool selected = (!aState.settingsVisible &&
+                    aState.focusArea == 1 && aState.selectedGame == gameIndex);
                 FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
                               cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
-                              ((!aState.settingsVisible && aState.focusArea == 1 && aState.focusIndex == i) ? KCyan : 0x00202B3D));
-                FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc, coverColors[i]);
+                              selected ? KCyan : 0x00202B3D);
+                FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc,
+                              coverColors[gameIndex % 4]);
                 FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
                               cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
                 FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
-                         12 * sx, 23 * sy, i == 1 ? 0x0000DFFF : 0x00E8C56A);
+                         12 * sx, 23 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
                 FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
                          30 * sx, 5 * sy, 0x00FFFFFF);
-                DrawTextBitmap(aGc, coverNames[i], x + 6 * sx,
-                               cardY + 49 * sy, fs, KWhite);
+                DrawGameTitle(aGc, aState.gameNames[gameIndex], x + 5 * sx,
+                              cardY + 49 * sy, fs, KWhite, 9);
             }
-            for (TInt i = 0; i < 4; ++i)
-                FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
-                         (i == 0 ? 5 : 3) * sx, 3 * sy,
-                         i == 0 ? KCyan : KMuted);
+            if (aState.gameCount == 0)
+                DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 175 * sy, fs, KMuted);
+            else
+                for (TInt i = 0; i < KVisibleGridGames; ++i)
+                    FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
+                             (i == aState.selectedGame - aState.gridScrollOffset) ? 5 * sx : 3 * sx,
+                             3 * sy,
+                             (i == aState.selectedGame - aState.gridScrollOffset) ? KCyan : KMuted);
         }
 
         // Centered quick menu with four primary actions.
