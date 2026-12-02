@@ -166,11 +166,15 @@ namespace
         if (fs.Connect() != KErrNone) return;
 
         CDir* entries = NULL;
+        fs.MkDirAll(_L("E:\\DragonSP\\"));
         TInt err = fs.GetDir(_L("E:\\DragonSP\\*"), KEntryAttNormal,
                              ESortByName, entries);
         if (err != KErrNone)
+        {
+            fs.MkDirAll(_L("C:\\DragonSP\\"));
             err = fs.GetDir(_L("C:\\DragonSP\\*"), KEntryAttNormal,
                             ESortByName, entries);
+        }
 
         if (err == KErrNone && entries != NULL)
         {
@@ -797,7 +801,7 @@ namespace
                          12 * sx, 23 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
                 FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
                          30 * sx, 5 * sy, 0x00FFFFFF);
-                DrawGameTitle(aGc, aState.gameNames[gameIndex], x + 5 * sx,
+                DrawGameTitle(aGc, aState.gameNames->MdcaPoint(gameIndex), x + 5 * sx,
                               cardY + 49 * sy, fs, KWhite, 9);
             }
             if (aState.gameCount == 0)
