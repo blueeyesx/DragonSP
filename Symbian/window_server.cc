@@ -22,6 +22,7 @@ namespace
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
     _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
     const TInt KVisibleGridGames = 4;
+    const TInt KVisibleAllGames = 8;
 
     // Temporary hardware-key diagnostics for Nokia E6. This records the
     // actual Window Server key fields before any key mapping is applied.
@@ -120,6 +121,7 @@ namespace
         RPointerArray<HBufC> gameNames;
         TInt gameCount;
         TInt gridScrollOffset;
+        TInt allGamesScrollOffset;
 
         TDragonSPState()
             : focusArea(1),
@@ -138,7 +140,8 @@ namespace
               dialogFocus(0),
               language(0),
               gameCount(0),
-              gridScrollOffset(0)
+              gridScrollOffset(0),
+              allGamesScrollOffset(0)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPDefaultWallpaper(wallpaper);
@@ -159,6 +162,7 @@ namespace
     {
         aState.gameCount = 0;
         aState.gridScrollOffset = 0;
+        aState.allGamesScrollOffset = 0;
         aState.gameNames.ResetAndDestroy();
         RFs fs;
         if (fs.Connect() != KErrNone) return;
@@ -205,7 +209,7 @@ namespace
         {
         case 0: return 3; // Grid, List, All Games
         case 1: return (aState.gameCount > 0) ? aState.gameCount : 1; // Scanned ROMs
-        case 2: return 4; // Load, Category, Cheat, Settings
+        case 2: return 1; // Reserved; quick menu removed
         default: return 2; // Menu, Exit
         }
     }
@@ -274,6 +278,27 @@ namespace
                 if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
                     aState.selectedSettingOption = 0;
             }
+            return;
+        }
+
+        // All Games view: four columns by two rows, moving by one cell horizontally
+        // and by one complete row vertically. The viewport advances in 8-game pages.
+        if (aState.focusArea == 1 && aState.selectedView == 2)
+        {
+            const TInt last = aState.gameCount > 0 ? aState.gameCount - 1 : 0;
+            if (aDirection == EDragonSPKeyLeft && aState.selectedGame > 0)
+                --aState.selectedGame;
+            else if (aDirection == EDragonSPKeyRight && aState.selectedGame < last)
+                ++aState.selectedGame;
+            else if (aDirection == EDragonSPKeyUp && aState.selectedGame >= 4)
+                aState.selectedGame -= 4;
+            else if (aDirection == EDragonSPKeyDown && aState.selectedGame + 4 <= last)
+                aState.selectedGame += 4;
+            if (aState.selectedGame < aState.allGamesScrollOffset)
+                aState.allGamesScrollOffset = (aState.selectedGame / KVisibleAllGames) * KVisibleAllGames;
+            if (aState.selectedGame >= aState.allGamesScrollOffset + KVisibleAllGames)
+                aState.allGamesScrollOffset = (aState.selectedGame / KVisibleAllGames) * KVisibleAllGames;
+            aState.focusIndex = aState.selectedGame;
             return;
         }
 
@@ -750,7 +775,8 @@ namespace
 
         // Selected game heading.
         DrawTextBitmap(aGc, "GBA", 18 * sx, 79 * sy, fs + 1, KMuted);
-        DrawTextBitmap(aGc, "SELECT A GAME", 88 * sx, 79 * sy, fs + 1, KWhite);
+        DrawTextBitmap(aGc, aState.selectedView == 2 ? "ALL GAMES" : "SELECT A GAME",
+                       88 * sx, 79 * sy, fs + 1, KWhite);
 
         // The List selector switches the library to compact vertical rows:
         // a small cover at left and the game title at right.
@@ -778,6 +804,43 @@ namespace
             }
             if (aState.gameCount == 0)
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 112 * sy, fs, KMuted);
+        }
+        else if (aState.selectedView == 2)
+        {
+            // All Games: fixed 4x2 icon grid. Scroll vertically in pages of eight.
+            const TInt start = aState.allGamesScrollOffset;
+            TInt visibleCount = aState.gameCount - start;
+            if (visibleCount > KVisibleAllGames) visibleCount = KVisibleAllGames;
+            const TInt cardW = 66 * sx;
+            const TInt cardH = 52 * sy;
+            const TInt gapX = 8 * sx;
+            const TInt rowY[2] = {94 * sy, 151 * sy};
+            for (TInt i = 0; i < visibleCount; ++i)
+            {
+                const TInt gameIndex = start + i;
+                const TInt col = i % 4;
+                const TInt row = i / 4;
+                const TInt x = 10 * sx + col * (cardW + gapX);
+                const TInt y = rowY[row];
+                const TBool selected = (!aState.settingsVisible &&
+                    aState.focusArea == 1 && aState.selectedGame == gameIndex);
+                FillRoundRect(aGc, x - 2 * sx, y - 2 * sy,
+                              cardW + 4 * sx, cardH + 4 * sy, 8 * sc,
+                              selected ? KCyan : 0x00202B3D);
+                FillRoundRect(aGc, x, y, cardW, cardH, 7 * sc,
+                              coverColors[gameIndex % 4]);
+                FillRoundRect(aGc, x + 4 * sx, y + 4 * sy,
+                              cardW - 8 * sx, 30 * sy, 5 * sc, 0x0010182C);
+                FillRect(aGc, x + 27 * sx, y + 8 * sy,
+                         12 * sx, 22 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                FillRect(aGc, x + 17 * sx, y + 17 * sy,
+                         32 * sx, 4 * sy, KWhite);
+                DrawGameTitle(aGc, *aState.gameNames[gameIndex],
+                              x + 4 * sx, y + 39 * sy, fs,
+                              KWhite, 9);
+            }
+            if (aState.gameCount == 0)
+                DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 125 * sy, fs, KMuted);
         }
         else
         {
@@ -818,31 +881,7 @@ namespace
                              (i == aState.selectedGame - aState.gridScrollOffset) ? KCyan : KMuted);
         }
 
-        // Centered quick menu with four primary actions.
-        const TInt panelX = 46 * sx;
-        const TInt panelY = 178 * sy;
-        const TInt panelW = 228 * sx;
-        const TInt panelH = 39 * sy;
-        FillRoundRect(aGc, panelX, panelY, panelW, panelH, 9 * sc, 0x00202B3D);
-        FillRoundRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
-                      panelW - 4 * sx, panelH - 4 * sy, 8 * sc, 0x00192335);
-        DrawTextBitmap(aGc, aState.language ? "MENU CEPAT" : "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
-
-        const char* menuItems[4] = {aState.language ? "MUAT" : "LOAD", aState.language ? "KATEGORI" : "CATEGORY", "CHEAT", aState.language ? "PENGATURAN" : "SETTINGS"};
-        const TUint menuColors[4] = {0x006A493B, 0x003D3B66, 0x00452A69, 0x002B3658};
-        for (TInt i = 0; i < 4; ++i)
-        {
-            const TInt x = (58 + i * 53) * sx;
-            FillRoundRect(aGc, x, 190 * sy, 42 * sx, 18 * sy, 6 * sc,
-                          (!aState.settingsVisible && aState.focusArea == 2 &&
-                           aState.focusIndex == i) ? KCyan : 0x00313B54);
-            FillRoundRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, 5 * sc, menuColors[i]);
-            // Simple icon marks.
-            FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
-            DrawTextBitmap(aGc, menuItems[i], x + 2 * sx, 202 * sy, fs, KWhite);
-        }
-
-        // Bottom actions.
+         // Bottom actions.
         const TInt buttonY = 218 * sy;
         const TBool menuFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 0);
         const TBool exitFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 1);
@@ -994,6 +1033,9 @@ namespace
             if (x < 72) SetFocus(aState, 0, 0);
             else if (x < 119) SetFocus(aState, 0, 1);
             else SetFocus(aState, 0, 2);
+            aState.selectedGame = 0;
+            aState.gridScrollOffset = 0;
+            aState.allGamesScrollOffset = 0;
             return;
         }
         if (aState.selectedView == 1 && y >= 92 && y < 170 &&
@@ -1006,7 +1048,17 @@ namespace
                 SetFocus(aState, 1, gameIndex);
             return;
         }
-        if (aState.selectedView != 1 && y >= 94 && y <= 164 &&
+        if (aState.selectedView == 2 && y >= 90 && y < 210 &&
+            x >= 8 && x < 312)
+        {
+            const TInt col = (x - 10) / 74;
+            const TInt row = y < 149 ? 0 : 1;
+            const TInt gameIndex = aState.allGamesScrollOffset + row * 4 + col;
+            if (col >= 0 && col < 4 && gameIndex < aState.gameCount)
+                SetFocus(aState, 1, gameIndex);
+            return;
+        }
+        if (aState.selectedView == 0 && y >= 94 && y <= 164 &&
             x >= 8 && x < 304)
         {
             const TInt card = (x - 10) / 74;
@@ -1016,24 +1068,7 @@ namespace
             return;
         }
 
-        if (y >= 190 && y <= 210 && x >= 55 && x < 270)
-        {
-            const TInt index = (x - 55) / 53;
-            if (index >= 0 && index < 4)
-            {
-                SetFocus(aState, 2, index);
-                aState.selectedMenu = index;
-                aState.menuVisible = ETrue;
-                if (index == 3)
-                {
-                    aState.settingsVisible = ETrue;
-                    aState.waitingForKey = EFalse;
-                    aState.selectedBinding = 0;
-                    aState.selectedSettingPage = -1;
-                }
-            }
-        }
-    }
+     }
 
     void HandlePhysicalKey(
         TDragonSPState& aState,
@@ -1130,7 +1165,12 @@ namespace
             else if (aState.focusArea == 1)
                 aState.menuVisible = EFalse; // Activate selected game entry point
             else if (aState.focusArea == 0)
+            {
                 aState.selectedView = aState.focusIndex;
+                aState.selectedGame = 0;
+                aState.gridScrollOffset = 0;
+                aState.allGamesScrollOffset = 0;
+            }
             break;
 
         case EDragonSPKeyBack:
