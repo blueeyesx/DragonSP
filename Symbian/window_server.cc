@@ -257,14 +257,32 @@ namespace
             return;
         }
 
-        // In List view, the game entries form one vertical column.
-        // Each Up/Down press moves exactly one row.
-        if (aState.focusArea == 1 && aState.selectedView == 1)
+        // Grid remains four cards wide and scrolls through the full ROM list.
+        if (aState.focusArea == 1 && aState.selectedView != 1 &&
+            (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight))
         {
-            if (aDirection == EDragonSPKeyUp)
-                aState.selectedGame = (aState.selectedGame + 3) % 4;
-            else if (aDirection == EDragonSPKeyDown)
-                aState.selectedGame = (aState.selectedGame + 1) % 4;
+            const TInt last = aState.gameCount > 0 ? aState.gameCount - 1 : 0;
+            if (aDirection == EDragonSPKeyLeft && aState.selectedGame > 0)
+                --aState.selectedGame;
+            else if (aDirection == EDragonSPKeyRight && aState.selectedGame < last)
+                ++aState.selectedGame;
+            if (aState.selectedGame < aState.gridScrollOffset)
+                aState.gridScrollOffset = aState.selectedGame;
+            if (aState.selectedGame >= aState.gridScrollOffset + KVisibleGridGames)
+                aState.gridScrollOffset = aState.selectedGame - KVisibleGridGames + 1;
+            aState.focusIndex = aState.selectedGame;
+            return;
+        }
+
+        // List mode scrolls vertically through the same scanned ROM collection.
+        if (aState.focusArea == 1 && aState.selectedView == 1 &&
+            (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown))
+        {
+            const TInt last = aState.gameCount > 0 ? aState.gameCount - 1 : 0;
+            if (aDirection == EDragonSPKeyUp && aState.selectedGame > 0)
+                --aState.selectedGame;
+            else if (aDirection == EDragonSPKeyDown && aState.selectedGame < last)
+                ++aState.selectedGame;
             aState.focusIndex = aState.selectedGame;
             return;
         }
