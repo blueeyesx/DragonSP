@@ -764,8 +764,18 @@ namespace
             return;
         }
 
-        const TDragonSPKeyAction action =
+        TDragonSPKeyAction action =
             DragonSPFindKeyAction(aState.keyMap, aKeyCode);
+
+        // Some S60 devices (including Nokia E-series) send the physical
+        // center/select key as EKeyDevice3 rather than EKeyEnter. A saved
+        // custom key map may also predate this alias, so always recognize
+        // the platform key directly as a safe fallback.
+        if (action == EDragonSPKeyNone &&
+            (aKeyCode == EKeyDevice3 || aKeyCode == EKeyEnter))
+        {
+            action = EDragonSPKeySelect;
+        }
 
         switch (action)
         {

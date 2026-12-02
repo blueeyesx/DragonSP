@@ -51,6 +51,9 @@ void DragonSPDefaultKeyMap(TDragonSPKeyMap& aMap)
     aMap.count = 0;
 
     AddDefault(aMap, 'M', EDragonSPKeyMenu);
+    // Nokia S60 center/OK key is commonly reported as EKeyDevice3.
+    // Keep EKeyEnter as an additional select alias for keyboards/emulators.
+    AddDefault(aMap, EKeyDevice3, EDragonSPKeySelect);
     AddDefault(aMap, EKeyEnter, EDragonSPKeySelect);
     AddDefault(aMap, EKeyBackspace, EDragonSPKeyBack);
     AddDefault(aMap, EKeyUpArrow, EDragonSPKeyUp);
