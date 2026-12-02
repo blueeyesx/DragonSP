@@ -72,6 +72,26 @@ namespace
         );
     }
 
+    void FillRoundRect(
+        CWindowGc& aGc,
+        TInt aX,
+        TInt aY,
+        TInt aWidth,
+        TInt aHeight,
+        TInt aRadius,
+        TUint aColor)
+    {
+        if (aWidth <= 0 || aHeight <= 0)
+            return;
+
+        aGc.SetPenStyle(CGraphicsContext::ENullPen);
+        aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+        aGc.SetBrushColor(TRgb(aColor));
+        aGc.DrawRoundRect(
+            TRect(aX, aY, aX + aWidth, aY + aHeight),
+            TSize(aRadius, aRadius));
+    }
+
     // Font bitmap sederhana agar UI tidak bergantung
     // pada resource font Avkon.
 
@@ -393,8 +413,8 @@ namespace
         DrawTextBitmap(aGc, "GAME LIBRARY", 18 * sx, 27 * sy, fs + 1, KWhite);
 
         // View selector.
-        FillRect(aGc, 18 * sx, 49 * sy, 170 * sx, 20 * sy, 0x00202B3D);
-        FillRect(aGc, 20 * sx, 51 * sy, 48 * sx, 16 * sy, KWhite);
+        FillRoundRect(aGc, 18 * sx, 49 * sy, 170 * sx, 20 * sy, 10 * sc, 0x00202B3D);
+        FillRoundRect(aGc, 20 * sx, 51 * sy, 48 * sx, 16 * sy, 8 * sc, KWhite);
         DrawTextBitmap(aGc, "GRID", 30 * sx, 56 * sy, fs, KDark);
         DrawTextBitmap(aGc, "LIST", 87 * sx, 56 * sy, fs, KMuted);
         DrawTextBitmap(aGc, "ALL GAMES", 132 * sx, 56 * sy, fs, KMuted);
@@ -414,12 +434,12 @@ namespace
         for (TInt i = 0; i < 4; ++i)
         {
             const TInt x = 10 * sx + i * (cardW + gap);
-            FillRect(aGc, x - 2 * sx, cardY - 2 * sy,
-                     cardW + 4 * sx, cardH + 4 * sy,
-                     i == 0 ? KCyan : 0x00202B3D);
-            FillRect(aGc, x, cardY, cardW, cardH, coverColors[i]);
-            FillRect(aGc, x + 4 * sx, cardY + 5 * sy,
-                     cardW - 8 * sx, 38 * sy, 0x0010182C);
+            FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
+                          cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
+                          i == 0 ? KCyan : 0x00202B3D);
+            FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc, coverColors[i]);
+            FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
+                          cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
             // Distinct geometric emblem on each cover.
             FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
                      12 * sx, 23 * sy, i == 1 ? 0x0000DFFF : 0x00E8C56A);
@@ -440,9 +460,9 @@ namespace
         const TInt panelY = 178 * sy;
         const TInt panelW = 228 * sx;
         const TInt panelH = 39 * sy;
-        FillRect(aGc, panelX, panelY, panelW, panelH, 0x00202B3D);
-        FillRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
-                 panelW - 4 * sx, panelH - 4 * sy, 0x00192335);
+        FillRoundRect(aGc, panelX, panelY, panelW, panelH, 9 * sc, 0x00202B3D);
+        FillRoundRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
+                      panelW - 4 * sx, panelH - 4 * sy, 8 * sc, 0x00192335);
         DrawTextBitmap(aGc, "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
 
         const char* menuItems[4] = {"LOAD", "CATEGORY", "CHEAT", "SETTINGS"};
@@ -450,9 +470,9 @@ namespace
         for (TInt i = 0; i < 4; ++i)
         {
             const TInt x = (58 + i * 53) * sx;
-            FillRect(aGc, x, 190 * sy, 42 * sx, 18 * sy,
-                     (aState.menuVisible && aState.selectedMenu == i) ? KCyan : 0x00313B54);
-            FillRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, menuColors[i]);
+            FillRoundRect(aGc, x, 190 * sy, 42 * sx, 18 * sy, 6 * sc,
+                          (aState.menuVisible && aState.selectedMenu == i) ? KCyan : 0x00313B54);
+            FillRoundRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, 5 * sc, menuColors[i]);
             // Simple icon marks.
             FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
             DrawTextBitmap(aGc, menuItems[i], x + 2 * sx, 202 * sy, fs, KWhite);
@@ -460,8 +480,8 @@ namespace
 
         // Bottom actions.
         const TInt buttonY = 218 * sy;
-        FillRect(aGc, 8 * sx, buttonY, 72 * sx, 17 * sy, 0x00313B54);
-        FillRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 0x00313B54);
+        FillRoundRect(aGc, 8 * sx, buttonY, 72 * sx, 17 * sy, 9 * sc, 0x00313B54);
+        FillRoundRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 9 * sc, 0x00313B54);
         DrawTextBitmap(aGc, "MENU", 25 * sx, 224 * sy, fs, KWhite);
         DrawTextBitmap(aGc, "EXIT", (aWidth / sx - 58) * sx, 224 * sy, fs, KWhite);
 
@@ -475,8 +495,8 @@ namespace
                 for (TInt i = 0; i < 5; ++i)
                 {
                     const TInt y = (65 + i * 29) * sy;
-                    FillRect(aGc, 12 * sx, y, (aWidth / sx - 24) * sx, 25 * sy,
-                        i == aState.selectedBinding ? KBlue : KPanel);
+                    FillRoundRect(aGc, 12 * sx, y, (aWidth / sx - 24) * sx, 25 * sy,
+                        7 * sc, i == aState.selectedBinding ? KBlue : KPanel);
                     DrawTextBitmap(aGc, sections[i], 20 * sx, y + 8 * sy, fs, KWhite);
                 }
             }
@@ -484,7 +504,7 @@ namespace
             {
                 const char* titles[5] = {"DISPLAY SETTINGS", "WALLPAPER MANAGER", "AUDIO SETTINGS", "INPUT KEY MAPPING", "SYSTEM SETTINGS"};
                 DrawTextBitmap(aGc, titles[aState.selectedSettingPage], 20 * sx, 66 * sy, fs, KWhite);
-                FillRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, KPanel);
+                FillRoundRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, 8 * sc, KPanel);
                 DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
                 DrawTextBitmap(aGc, "BACK TO RETURN", 20 * sx, 190 * sy, fs, KMuted);
             }
@@ -496,9 +516,9 @@ namespace
             const TInt boxHeight = 50 * sy;
             const TInt boxX = 50 * sx;
             const TInt boxY = (aHeight - boxHeight) / 2;
-            FillRect(aGc, boxX, boxY, boxWidth, boxHeight, KCyan);
-            FillRect(aGc, boxX + 2 * sx, boxY + 2 * sy,
-                     boxWidth - 4 * sx, boxHeight - 4 * sy, KPanel);
+            FillRoundRect(aGc, boxX, boxY, boxWidth, boxHeight, 9 * sc, KCyan);
+            FillRoundRect(aGc, boxX + 2 * sx, boxY + 2 * sy,
+                          boxWidth - 4 * sx, boxHeight - 4 * sy, 8 * sc, KPanel);
             DrawTextBitmap(aGc, "EXIT DRAGONSP", boxX + 12 * sx,
                            boxY + 12 * sy, fs, KWhite);
         }
