@@ -20,6 +20,46 @@ namespace
 
     _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
+    _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
+
+    // Temporary hardware-key diagnostics for Nokia E6. This records the
+    // actual Window Server key fields before any key mapping is applied.
+    void LogPhysicalKeyEvent(const TKeyEvent& aKey)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone)
+            return;
+
+        fs.MkDirAll(KLanguageFolder);
+
+        RFile file;
+        TInt err = file.Open(fs, KInputDebugFile,
+                             EFileWrite | EFileShareAny);
+        if (err != KErrNone)
+            err = file.Create(fs, KInputDebugFile,
+                              EFileWrite | EFileShareAny);
+
+        if (err == KErrNone)
+        {
+            TBuf8<128> line;
+            line.Append(_L8("KEY code="));
+            line.AppendNum(aKey.iCode);
+            line.Append(_L8(" scan="));
+            line.AppendNum(aKey.iScanCode);
+            line.Append(_L8(" modifiers="));
+            line.AppendNum((TInt)aKey.iModifiers);
+            line.Append(_L8(" repeats="));
+            line.AppendNum((TInt)aKey.iRepeats);
+            line.Append(_L8("\\n"));
+
+            TInt position = 0;
+            if (file.Seek(ESeekEnd, position) == KErrNone)
+                file.Write(line);
+            file.Close();
+        }
+
+        fs.Close();
+    }
 
     void LoadLanguage(TInt& aLanguage)
     {
@@ -297,8 +337,7 @@ namespace
         case 'F':
             { const TUint8 p[7] = {31,16,16,30,16,16,16};
               for (TInt i=0;i<7;++i) aRows[i]=p[i]; }
-            break;
-        case 'G':
+            break;        case 'G':
             { const TUint8 p[7] = {14,17,16,23,17,17,15};
               for (TInt i=0;i<7;++i) aRows[i]=p[i]; }
             break;
@@ -597,8 +636,7 @@ namespace
                 FillRoundRect(aGc, (viewX[v] - 2) * sx, 49 * sy,
                               (viewW[v] + 4) * sx, 20 * sy, 10 * sc, KCyan);
             FillRoundRect(aGc, viewX[v] * sx, 51 * sy, viewW[v] * sx,
-                          16 * sy, 8 * sc, viewColor);
-            DrawTextBitmap(aGc, viewNames[v], (viewX[v] + 8) * sx,
+                          16 * sy, 8 * sc, viewColor);            DrawTextBitmap(aGc, viewNames[v], (viewX[v] + 8) * sx,
                            56 * sy, fs, (aState.selectedView == v) ? KDark : (focused ? KWhite : KMuted));
         }
 
@@ -897,8 +935,7 @@ namespace
             if (aState.exitDialog)
             {
                 if (aState.dialogFocus == 0) aState.running = EFalse;
-                else aState.exitDialog = EFalse;
-            }
+                else aState.exitDialog = EFalse;            }
             else if (aState.settingsVisible && aState.selectedSettingPage == 5)
             {
                 if (aState.selectedSettingOption == 2)
@@ -1033,6 +1070,9 @@ namespace
 
                 if (event.Type() == EEventKey)
                 {
+                    // Log raw key data first: mapping must not hide the
+                    // physical code/scan-code reported by the E6.
+                    LogPhysicalKeyEvent(*event.Key());
                     HandlePhysicalKey(state, event.Key()->iCode);
                     window.Invalidate();
                 }
