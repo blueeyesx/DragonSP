@@ -882,7 +882,8 @@ namespace
 
     void HandlePhysicalKey(
         TDragonSPState& aState,
-        TInt aKeyCode)
+        TInt aKeyCode,
+        TInt aScanCode)
     {
         if (aState.settingsVisible && aState.waitingForKey)
         {
@@ -917,7 +918,10 @@ namespace
         // the platform key directly as a safe fallback.
         // Always preserve the Nokia/S60 navigation keys even when an old
         // custom keymap file exists and does not contain these aliases.
-        if (aKeyCode == EKeyDevice3 || aKeyCode == EKeyEnter)
+        // Nokia E6 diagnostic: the physical center/OK key reports
+        // scan code 167 and key code 63557 (not EKeyDevice3/EKeyEnter).
+        if (aScanCode == 167 || aKeyCode == 63557 ||
+            aKeyCode == EKeyDevice3 || aKeyCode == EKeyEnter)
             action = EDragonSPKeySelect;
         else if (aKeyCode == EKeyUpArrow) action = EDragonSPKeyUp;
         else if (aKeyCode == EKeyDownArrow) action = EDragonSPKeyDown;
@@ -1068,13 +1072,14 @@ namespace
                 TWsEvent event;
                 aSession.GetEvent(event);
 
-                // Process a physical key only once, on key-down.
-                // EEventKey may be generated repeatedly while a key is held,
-                // which can trigger Select/Menu multiple times on S60.
-                if (event.Type() == EEventKeyDown)
+                // Keep the standard key event used by the working build.
+                // Some S60 Window Server/device combinations do not deliver
+                // EEventKeyDown to this window, which leaves the UI unresponsive.
+                if (event.Type() == EEventKey)
                 {
                     LogPhysicalKeyEvent(*event.Key());
-                    HandlePhysicalKey(state, event.Key()->iCode);
+                    HandlePhysicalKey(state, event.Key()->iCode,
+                                      event.Key()->iScanCode);
                     window.Invalidate();
                 }
                 else if (event.Handle() == 2 &&
