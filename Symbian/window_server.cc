@@ -187,14 +187,14 @@ namespace
             if (aState.waitingForKey) return;
             if (aState.selectedSettingPage < 0)
             {
-                // Six settings categories in a 2-column, 3-row focus grid.
-                TInt row = aState.selectedBinding / 2;
-                TInt col = aState.selectedBinding % 2;
-                if (aDirection == EDragonSPKeyLeft) col = (col + 1) % 2;
-                else if (aDirection == EDragonSPKeyRight) col = (col + 1) % 2;
-                else if (aDirection == EDragonSPKeyUp) row = (row + 2) % 3;
-                else if (aDirection == EDragonSPKeyDown) row = (row + 1) % 3;
-                aState.selectedBinding = row * 2 + col;
+                // Settings categories are displayed as one vertical list.
+                // Move exactly one row for each Up/Down key press.
+                if (aDirection == EDragonSPKeyUp)
+                    aState.selectedBinding =
+                        (aState.selectedBinding + 5) % 6;
+                else if (aDirection == EDragonSPKeyDown)
+                    aState.selectedBinding =
+                        (aState.selectedBinding + 1) % 6;
             }
             else if (aState.selectedSettingPage == 5)
             {
