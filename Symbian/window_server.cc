@@ -4,6 +4,7 @@
 #include "wallpaper_manager.h"
 
 #include <e32base.h>
+#include <badesca.h>
 #include <w32std.h>
 #include <f32file.h>
 
