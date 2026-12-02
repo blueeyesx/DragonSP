@@ -1068,10 +1068,11 @@ namespace
                 TWsEvent event;
                 aSession.GetEvent(event);
 
-                if (event.Type() == EEventKey)
+                // Process a physical key only once, on key-down.
+                // EEventKey may be generated repeatedly while a key is held,
+                // which can trigger Select/Menu multiple times on S60.
+                if (event.Type() == EEventKeyDown)
                 {
-                    // Log raw key data first: mapping must not hide the
-                    // physical code/scan-code reported by the E6.
                     LogPhysicalKeyEvent(*event.Key());
                     HandlePhysicalKey(state, event.Key()->iCode);
                     window.Invalidate();
