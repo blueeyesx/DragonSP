@@ -118,7 +118,7 @@ namespace
         TInt language; // 0 = English, 1 = Bahasa Indonesia
         TDragonSPKeyMap keyMap;
         TDragonSPWallpaperSettings wallpaper;
-        CDesCArrayFlat* gameNames;
+        RPointerArray<HBufC> gameNames;
         TInt gameCount;
         TInt gridScrollOffset;
 
@@ -138,7 +138,6 @@ namespace
               selectedSettingOption(0),
               dialogFocus(0),
               language(0),
-              gameNames(NULL),
               gameCount(0),
               gridScrollOffset(0)
         {
@@ -152,7 +151,8 @@ namespace
 
         ~TDragonSPState()
         {
-            delete gameNames;
+            gameNames.ResetAndDestroy();
+            gameNames.Close();
         }
     };
 
@@ -160,9 +160,7 @@ namespace
     {
         aState.gameCount = 0;
         aState.gridScrollOffset = 0;
-        delete aState.gameNames;
-        aState.gameNames = new CDesCArrayFlat(16);
-        if (!aState.gameNames) return;
+        aState.gameNames.ResetAndDestroy();
         RFs fs;
         if (fs.Connect() != KErrNone) return;
 
@@ -187,7 +185,7 @@ namespace
                 const TDesC& ext = parsed.Ext();
                 if (ext.CompareF(_L(".gba")) != 0 &&
                     ext.CompareF(_L(".agb")) != 0) continue;
-                TRAPD(appendError, aState.gameNames->AppendL(entry.iName));
+                TRAPD(appendError, aState.gameNames.AppendL(entry.iName.AllocL()));
                 if (appendError != KErrNone) break;
                 ++aState.gameCount;
             }
@@ -770,7 +768,7 @@ namespace
                 FillRect(aGc, 21 * sx, y + 4 * sy, 7 * sx, 8 * sy,
                          (gameIndex % 2) ? KCyan : 0x00E8C56A);
                 FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy, KWhite);
-                DrawGameTitle(aGc, aState.gameNames->MdcaPoint(gameIndex), 46 * sx,
+                DrawGameTitle(aGc, *aState.gameNames[gameIndex], 46 * sx,
                               y + 6 * sy, fs, selected ? KWhite : KMuted, 30);
             }
             if (aState.gameCount == 0)
@@ -802,7 +800,7 @@ namespace
                          12 * sx, 23 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
                 FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
                          30 * sx, 5 * sy, 0x00FFFFFF);
-                DrawGameTitle(aGc, aState.gameNames->MdcaPoint(gameIndex), x + 5 * sx,
+                DrawGameTitle(aGc, *aState.gameNames[gameIndex], x + 5 * sx,
                               cardY + 49 * sy, fs, KWhite, 9);
             }
             if (aState.gameCount == 0)
