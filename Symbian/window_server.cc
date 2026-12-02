@@ -980,14 +980,19 @@ namespace
             x >= 8 && x < 312)
         {
             const TInt row = (y - 94) / 19;
-            if (row >= 0 && row < 4) SetFocus(aState, 1, row);
+            const TInt listStart = aState.selectedGame > 3 ? aState.selectedGame - 3 : 0;
+            const TInt gameIndex = listStart + row;
+            if (row >= 0 && row < 4 && gameIndex < aState.gameCount)
+                SetFocus(aState, 1, gameIndex);
             return;
         }
         if (aState.selectedView != 1 && y >= 94 && y <= 164 &&
             x >= 8 && x < 304)
         {
             const TInt card = (x - 10) / 74;
-            if (card >= 0 && card < 4) SetFocus(aState, 1, card);
+            const TInt gameIndex = aState.gridScrollOffset + card;
+            if (card >= 0 && card < KVisibleGridGames && gameIndex < aState.gameCount)
+                SetFocus(aState, 1, gameIndex);
             return;
         }
 
