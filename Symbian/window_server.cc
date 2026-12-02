@@ -217,6 +217,18 @@ namespace
             return;
         }
 
+        // In List view, the game entries form one vertical column.
+        // Each Up/Down press moves exactly one row.
+        if (aState.focusArea == 1 && aState.selectedView == 1)
+        {
+            if (aDirection == EDragonSPKeyUp)
+                aState.selectedGame = (aState.selectedGame + 3) % 4;
+            else if (aDirection == EDragonSPKeyDown)
+                aState.selectedGame = (aState.selectedGame + 1) % 4;
+            aState.focusIndex = aState.selectedGame;
+            return;
+        }
+
         static const TInt nodeArea[13] = {0,0,0, 1,1,1,1, 2,2,2,2, 3,3};
         static const TInt nodeIndex[13] = {0,1,2, 0,1,2,3, 0,1,2,3, 0,1};
         static const TInt nodeX[13] = {44,96,152, 43,117,191,265, 79,132,185,238, 44,276};
@@ -644,37 +656,57 @@ namespace
         DrawTextBitmap(aGc, "GBA", 18 * sx, 79 * sy, fs + 1, KMuted);
         DrawTextBitmap(aGc, "SELECT A GAME", 88 * sx, 79 * sy, fs + 1, KWhite);
 
-        // Four cover-style tiles. Artwork is intentionally generated from
-        // native primitives until real per-ROM cover assets are available.
-        const TInt cardY = 96 * sy;
-        const TInt cardW = 66 * sx;
-        const TInt cardH = 64 * sy;
-        const TInt gap = 8 * sx;
+        // The List selector switches the library to compact vertical rows:
+        // a small cover at left and the game title at right.
         const TUint coverColors[4] = {0x00B64B25, 0x003B9B73, 0x00204B91, 0x002A285F};
         const char* coverNames[4] = {"GAME 01", "GAME 02", "GAME 03", "GAME 04"};
-        for (TInt i = 0; i < 4; ++i)
+        if (aState.selectedView == 1)
         {
-            const TInt x = 10 * sx + i * (cardW + gap);
-            FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
-                          cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
-                          ((!aState.settingsVisible && aState.focusArea == 1 && aState.focusIndex == i) ? KCyan : 0x00202B3D));
-            FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc, coverColors[i]);
-            FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
-                          cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
-            // Distinct geometric emblem on each cover.
-            FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
-                     12 * sx, 23 * sy, i == 1 ? 0x0000DFFF : 0x00E8C56A);
-            FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
-                     30 * sx, 5 * sy, 0x00FFFFFF);
-            DrawTextBitmap(aGc, coverNames[i], x + 6 * sx,
-                           cardY + 49 * sy, fs, KWhite);
+            for (TInt i = 0; i < 4; ++i)
+            {
+                const TInt y = (94 + i * 19) * sy;
+                const TBool selected = (!aState.settingsVisible &&
+                    aState.focusArea == 1 && aState.focusIndex == i);
+                FillRoundRect(aGc, 10 * sx, y, 300 * sx, 17 * sy,
+                              5 * sc, selected ? KCyan : 0x00202B3D);
+                FillRoundRect(aGc, 12 * sx, y + sy, 25 * sx, 15 * sy,
+                              3 * sc, coverColors[i]);
+                FillRect(aGc, 21 * sx, y + 4 * sy, 7 * sx, 8 * sy,
+                         i == 1 ? KCyan : 0x00E8C56A);
+                FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy,
+                         KWhite);
+                DrawTextBitmap(aGc, coverNames[i], 46 * sx, y + 6 * sy,
+                               fs, selected ? KWhite : KMuted);
+            }
         }
-
-        // Carousel position dots.
-        for (TInt i = 0; i < 4; ++i)
-            FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
-                     (i == 0 ? 5 : 3) * sx, 3 * sy,
-                     i == 0 ? KCyan : KMuted);
+        else
+        {
+            // Grid view keeps the existing four cover-style tiles.
+            const TInt cardY = 96 * sy;
+            const TInt cardW = 66 * sx;
+            const TInt cardH = 64 * sy;
+            const TInt gap = 8 * sx;
+            for (TInt i = 0; i < 4; ++i)
+            {
+                const TInt x = 10 * sx + i * (cardW + gap);
+                FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
+                              cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
+                              ((!aState.settingsVisible && aState.focusArea == 1 && aState.focusIndex == i) ? KCyan : 0x00202B3D));
+                FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc, coverColors[i]);
+                FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
+                              cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
+                FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
+                         12 * sx, 23 * sy, i == 1 ? 0x0000DFFF : 0x00E8C56A);
+                FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
+                         30 * sx, 5 * sy, 0x00FFFFFF);
+                DrawTextBitmap(aGc, coverNames[i], x + 6 * sx,
+                               cardY + 49 * sy, fs, KWhite);
+            }
+            for (TInt i = 0; i < 4; ++i)
+                FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
+                         (i == 0 ? 5 : 3) * sx, 3 * sy,
+                         i == 0 ? KCyan : KMuted);
+        }
 
         // Centered quick menu with four primary actions.
         const TInt panelX = 46 * sx;
@@ -854,7 +886,15 @@ namespace
             else SetFocus(aState, 0, 2);
             return;
         }
-        if (y >= 94 && y <= 164 && x >= 8 && x < 304)
+        if (aState.selectedView == 1 && y >= 92 && y < 170 &&
+            x >= 8 && x < 312)
+        {
+            const TInt row = (y - 94) / 19;
+            if (row >= 0 && row < 4) SetFocus(aState, 1, row);
+            return;
+        }
+        if (aState.selectedView != 1 && y >= 94 && y <= 164 &&
+            x >= 8 && x < 304)
         {
             const TInt card = (x - 10) / 74;
             if (card >= 0 && card < 4) SetFocus(aState, 1, card);
