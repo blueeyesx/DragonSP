@@ -21,7 +21,6 @@ namespace
     _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
     _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
-    const TInt KMaxDragonSPGames = 256;
     const TInt KVisibleGridGames = 4;
 
     // Temporary hardware-key diagnostics for Nokia E6. This records the
@@ -94,6 +93,9 @@ namespace
         fs.Close();
     }
 
+    struct TDragonSPState;
+    void ScanDragonSPGames(TDragonSPState& aState);
+
     struct TDragonSPState
     {
         // Global home-screen focus: 0=view tabs, 1=game carousel,
@@ -115,7 +117,7 @@ namespace
         TInt language; // 0 = English, 1 = Bahasa Indonesia
         TDragonSPKeyMap keyMap;
         TDragonSPWallpaperSettings wallpaper;
-        TBuf<128> gameNames[KMaxDragonSPGames];
+        CDesCArrayFlat* gameNames;
         TInt gameCount;
         TInt gridScrollOffset;
 
@@ -135,6 +137,7 @@ namespace
               selectedSettingOption(0),
               dialogFocus(0),
               language(0),
+              gameNames(NULL),
               gameCount(0),
               gridScrollOffset(0)
         {
@@ -145,12 +148,20 @@ namespace
             LoadLanguage(language);
             ScanDragonSPGames(*this);
         }
+
+        ~TDragonSPState()
+        {
+            delete gameNames;
+        }
     };
 
     void ScanDragonSPGames(TDragonSPState& aState)
     {
         aState.gameCount = 0;
         aState.gridScrollOffset = 0;
+        delete aState.gameNames;
+        aState.gameNames = new CDesCArrayFlat(16);
+        if (!aState.gameNames) return;
         RFs fs;
         if (fs.Connect() != KErrNone) return;
 
@@ -163,8 +174,7 @@ namespace
 
         if (err == KErrNone && entries != NULL)
         {
-            for (TInt i = 0; i < entries->Count() &&
-                 aState.gameCount < KMaxDragonSPGames; ++i)
+            for (TInt i = 0; i < entries->Count(); ++i)
             {
                 const TEntry& entry = (*entries)[i];
                 if (entry.IsDir()) continue;
@@ -172,7 +182,9 @@ namespace
                 const TDesC& ext = parsed.Ext();
                 if (ext.CompareF(_L(".gba")) != 0 &&
                     ext.CompareF(_L(".agb")) != 0) continue;
-                aState.gameNames[aState.gameCount++].Copy(entry.iName);
+                TRAPD(appendError, aState.gameNames->AppendL(entry.iName));
+                if (appendError != KErrNone) break;
+                ++aState.gameCount;
             }
             delete entries;
         }
@@ -753,7 +765,7 @@ namespace
                 FillRect(aGc, 21 * sx, y + 4 * sy, 7 * sx, 8 * sy,
                          (gameIndex % 2) ? KCyan : 0x00E8C56A);
                 FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy, KWhite);
-                DrawGameTitle(aGc, aState.gameNames[gameIndex], 46 * sx,
+                DrawGameTitle(aGc, aState.gameNames->MdcaPoint(gameIndex), 46 * sx,
                               y + 6 * sy, fs, selected ? KWhite : KMuted, 30);
             }
             if (aState.gameCount == 0)
