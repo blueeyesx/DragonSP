@@ -21,6 +21,8 @@ namespace
     _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
     _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
+    const TInt KMaxDragonSPGames = 256;
+    const TInt KVisibleGridGames = 4;
 
     // Temporary hardware-key diagnostics for Nokia E6. This records the
     // actual Window Server key fields before any key mapping is applied.
@@ -113,6 +115,9 @@ namespace
         TInt language; // 0 = English, 1 = Bahasa Indonesia
         TDragonSPKeyMap keyMap;
         TDragonSPWallpaperSettings wallpaper;
+        TBuf<128> gameNames[KMaxDragonSPGames];
+        TInt gameCount;
+        TInt gridScrollOffset;
 
         TDragonSPState()
             : focusArea(1),
@@ -129,22 +134,57 @@ namespace
               selectedSettingPage(-1),
               selectedSettingOption(0),
               dialogFocus(0),
-              language(0)
+              language(0),
+              gameCount(0),
+              gridScrollOffset(0)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPDefaultWallpaper(wallpaper);
             DragonSPLoadWallpaper(wallpaper);
             DragonSPLoadKeyMap(keyMap);
             LoadLanguage(language);
+            ScanDragonSPGames(*this);
         }
     };
 
-    TInt FocusCount(TInt aArea)
+    void ScanDragonSPGames(TDragonSPState& aState)
+    {
+        aState.gameCount = 0;
+        aState.gridScrollOffset = 0;
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+
+        CDir* entries = NULL;
+        TInt err = fs.GetDir(_L("E:\\DragonSP\\*"), KEntryAttNormal,
+                             ESortByName, entries);
+        if (err != KErrNone)
+            err = fs.GetDir(_L("C:\\DragonSP\\*"), KEntryAttNormal,
+                            ESortByName, entries);
+
+        if (err == KErrNone && entries != NULL)
+        {
+            for (TInt i = 0; i < entries->Count() &&
+                 aState.gameCount < KMaxDragonSPGames; ++i)
+            {
+                const TEntry& entry = (*entries)[i];
+                if (entry.IsDir()) continue;
+                TParsePtrC parsed(entry.iName);
+                const TDesC& ext = parsed.Ext();
+                if (ext.CompareF(_L(".gba")) != 0 &&
+                    ext.CompareF(_L(".agb")) != 0) continue;
+                aState.gameNames[aState.gameCount++].Copy(entry.iName);
+            }
+            delete entries;
+        }
+        fs.Close();
+    }
+
+    TInt FocusCount(const TDragonSPState& aState, TInt aArea)
     {
         switch (aArea)
         {
         case 0: return 3; // Grid, List, All Games
-        case 1: return 4; // Visible game cards
+        case 1: return (aState.gameCount > 0) ? aState.gameCount : 1; // Scanned ROMs
         case 2: return 4; // Load, Category, Cheat, Settings
         default: return 2; // Menu, Exit
         }
@@ -154,7 +194,7 @@ namespace
     {
         if (aArea < 0) aArea = 0;
         if (aArea > 3) aArea = 3;
-        const TInt count = FocusCount(aArea);
+        const TInt count = FocusCount(aState, aArea);
         if (aIndex < 0) aIndex = 0;
         if (aIndex >= count) aIndex = count - 1;
         aState.focusArea = aArea;
