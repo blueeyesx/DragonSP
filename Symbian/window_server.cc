@@ -184,8 +184,14 @@ namespace
                 const TDesC& ext = parsed.Ext();
                 if (ext.CompareF(_L(".gba")) != 0 &&
                     ext.CompareF(_L(".agb")) != 0) continue;
-                TRAPD(appendError, aState.gameNames.AppendL(entry.iName.AllocL()));
-                if (appendError != KErrNone) break;
+                HBufC* gameName = entry.iName.Alloc();
+                if (gameName == NULL) break;
+                const TInt appendError = aState.gameNames.Append(gameName);
+                if (appendError != KErrNone)
+                {
+                    delete gameName;
+                    break;
+                }
                 ++aState.gameCount;
             }
             delete entries;
