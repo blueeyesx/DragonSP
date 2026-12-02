@@ -367,6 +367,8 @@ namespace
         );
     }
 
+    TInt SX(TInt v, TInt scale) { return v * scale; }
+
     void DrawDragonSP(
         CWindowGc& aGc,
         TInt aWidth,
@@ -375,303 +377,130 @@ namespace
     {
         DragonSPDrawWallpaper(aGc, aWidth, aHeight, aState.wallpaper);
 
-        // Header.
-        FillRect(aGc, 0, 0, aWidth, 54, KDark);
-        FillRect(aGc, 0, 52, aWidth, 2, KCyan);
+        // The home screen is designed on a 320x240 logical canvas and
+        // scaled to the device. This keeps the layout proportional on E6.
+        const TInt sx = aWidth / 320 > 0 ? aWidth / 320 : 1;
+        const TInt sy = aHeight / 240 > 0 ? aHeight / 240 : 1;
+        const TInt sc = sx < sy ? sx : sy;
+        const TInt fs = sc > 1 ? 2 : 1;
 
-        // Dragon emblem.
-        FillRect(aGc, 15, 13, 5, 27, KCyan);
-        FillRect(aGc, 7, 19, 8, 5, KBlue);
-        FillRect(aGc, 20, 19, 9, 5, KBlue);
-        FillRect(aGc, 11, 35, 15, 4, KCyan);
+        // Keep the selected wallpaper visible behind the dark glass-style panels.
 
-        DrawTextBitmap(aGc, "DRAGONSP", 40, 17, 2, KWhite);
-        DrawTextBitmap(aGc, "GAME LIBRARY", 18, 68, 1, KCyan);
+        // Header and brand.
+        FillRect(aGc, 0, 0, aWidth, 38 * sy, 0x0010182C);
+        FillRect(aGc, 0, 37 * sy, aWidth, 1 * sy, 0x003B526E);
+        DrawTextBitmap(aGc, "DRAGONSP", 143 * sx, 8 * sy, fs, KMuted);
+        DrawTextBitmap(aGc, "GAME LIBRARY", 18 * sx, 27 * sy, fs + 1, KWhite);
 
         // View selector.
-        FillRect(aGc, 18, 84, 68, 23, KBlue);
-        FillRect(aGc, 91, 84, 68, 23, KPanelLight);
-        FillRect(aGc, 164, 84, 100, 23, KPanelLight);
+        FillRect(aGc, 18 * sx, 49 * sy, 170 * sx, 20 * sy, 0x00202B3D);
+        FillRect(aGc, 20 * sx, 51 * sy, 48 * sx, 16 * sy, KWhite);
+        DrawTextBitmap(aGc, "GRID", 30 * sx, 56 * sy, fs, KDark);
+        DrawTextBitmap(aGc, "LIST", 87 * sx, 56 * sy, fs, KMuted);
+        DrawTextBitmap(aGc, "ALL GAMES", 132 * sx, 56 * sy, fs, KMuted);
 
-        DrawTextBitmap(aGc, "GRID", 34, 92, 1, KWhite);
-        DrawTextBitmap(aGc, "LIST", 108, 92, 1, KWhite);
-        DrawTextBitmap(aGc, "COVER BOX", 172, 92, 1, KWhite);
+        // Selected game heading.
+        DrawTextBitmap(aGc, "GBA", 18 * sx, 79 * sy, fs + 1, KMuted);
+        DrawTextBitmap(aGc, "SELECT A GAME", 88 * sx, 79 * sy, fs + 1, KWhite);
 
-        // Four game cards.
-        const TInt cardY = 119;
-        const TInt cardWidth = (aWidth - 54) / 4;
-        const TInt cardHeight = 112;
-
+        // Four cover-style tiles. Artwork is intentionally generated from
+        // native primitives until real per-ROM cover assets are available.
+        const TInt cardY = 96 * sy;
+        const TInt cardW = 66 * sx;
+        const TInt cardH = 64 * sy;
+        const TInt gap = 8 * sx;
+        const TUint coverColors[4] = {0x00B64B25, 0x003B9B73, 0x00204B91, 0x002A285F};
+        const char* coverNames[4] = {"GAME 01", "GAME 02", "GAME 03", "GAME 04"};
         for (TInt i = 0; i < 4; ++i)
         {
-            DrawCard(
-                aGc,
-                10 + i * (cardWidth + 10),
-                cardY,
-                cardWidth,
-                cardHeight,
-                i + 1,
-                i == 0
-            );
+            const TInt x = 10 * sx + i * (cardW + gap);
+            FillRect(aGc, x - 2 * sx, cardY - 2 * sy,
+                     cardW + 4 * sx, cardH + 4 * sy,
+                     i == 0 ? KCyan : 0x00202B3D);
+            FillRect(aGc, x, cardY, cardW, cardH, coverColors[i]);
+            FillRect(aGc, x + 4 * sx, cardY + 5 * sy,
+                     cardW - 8 * sx, 38 * sy, 0x0010182C);
+            // Distinct geometric emblem on each cover.
+            FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
+                     12 * sx, 23 * sy, i == 1 ? 0x0000DFFF : 0x00E8C56A);
+            FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
+                     30 * sx, 5 * sy, 0x00FFFFFF);
+            DrawTextBitmap(aGc, coverNames[i], x + 6 * sx,
+                           cardY + 49 * sy, fs, KWhite);
         }
 
-        // Quick menu.
-        DrawTextBitmap(aGc, "QUICK MENU", 18, 247, 1, KCyan);
+        // Carousel position dots.
+        for (TInt i = 0; i < 4; ++i)
+            FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
+                     (i == 0 ? 5 : 3) * sx, 3 * sy,
+                     i == 0 ? KCyan : KMuted);
 
-        const char* menuItems[7] =
+        // Centered quick menu with four primary actions.
+        const TInt panelX = 46 * sx;
+        const TInt panelY = 178 * sy;
+        const TInt panelW = 228 * sx;
+        const TInt panelH = 39 * sy;
+        FillRect(aGc, panelX, panelY, panelW, panelH, 0x00202B3D);
+        FillRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
+                 panelW - 4 * sx, panelH - 4 * sy, 0x00192335);
+        DrawTextBitmap(aGc, "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
+
+        const char* menuItems[4] = {"LOAD", "CATEGORY", "CHEAT", "SETTINGS"};
+        const TUint menuColors[4] = {0x006A493B, 0x003D3B66, 0x00452A69, 0x002B3658};
+        for (TInt i = 0; i < 4; ++i)
         {
-            "LOAD GAME",
-            "SAVE LOAD",
-            "CHEAT",
-            "DISPLAY",
-            "SETTINGS",
-            "BLUETOOTH",
-            "WI-FI"
-        };
-
-        const TInt menuX = 18;
-        const TInt menuY = 263;
-        const TInt menuWidth = (aWidth - 46) / 4;
-        const TInt menuHeight = 34;
-
-        for (TInt i = 0; i < 7; ++i)
-        {
-            const TInt col = i % 4;
-            const TInt row = i / 4;
-            const TInt x = menuX + col * (menuWidth + 3);
-            const TInt y = menuY + row * (menuHeight + 5);
-
-            FillRect(
-                aGc,
-                x,
-                y,
-                menuWidth,
-                menuHeight,
-                (aState.menuVisible && aState.selectedMenu == i)
-                    ? KCyan : KPanelLight
-            );
-
-            FillRect(
-                aGc,
-                x + 2,
-                y + 2,
-                menuWidth - 4,
-                menuHeight - 4,
-                KPanel
-            );
-
-            DrawTextBitmap(
-                aGc,
-                menuItems[i],
-                x + 5,
-                y + 13,
-                1,
-                KWhite
-            );
+            const TInt x = (58 + i * 53) * sx;
+            FillRect(aGc, x, 190 * sy, 42 * sx, 18 * sy,
+                     (aState.menuVisible && aState.selectedMenu == i) ? KCyan : 0x00313B54);
+            FillRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, menuColors[i]);
+            // Simple icon marks.
+            FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
+            DrawTextBitmap(aGc, menuItems[i], x + 2 * sx, 202 * sy, fs, KWhite);
         }
 
-        // Bottom virtual touchscreen buttons.
-        const TInt buttonY = aHeight - 48;
-        const TInt buttonWidth = (aWidth - 48) / 3;
-
-        DrawVirtualButton(
-            aGc,
-            10,
-            buttonY,
-            buttonWidth,
-            36,
-            "MENU",
-            KBlue
-        );
-
-        DrawVirtualButton(
-            aGc,
-            19 + buttonWidth,
-            buttonY,
-            buttonWidth,
-            36,
-            "PILIH",
-            KBlue
-        );
-
-        DrawVirtualButton(
-            aGc,
-            28 + buttonWidth * 2,
-            buttonY,
-            buttonWidth,
-            36,
-            "KELUAR",
-            0x008C263A
-        );
+        // Bottom actions.
+        const TInt buttonY = 218 * sy;
+        FillRect(aGc, 8 * sx, buttonY, 72 * sx, 17 * sy, 0x00313B54);
+        FillRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 0x00313B54);
+        DrawTextBitmap(aGc, "MENU", 25 * sx, 224 * sy, fs, KWhite);
+        DrawTextBitmap(aGc, "EXIT", (aWidth / sx - 58) * sx, 224 * sy, fs, KWhite);
 
         if (aState.settingsVisible)
         {
-            FillRect(aGc, 0, 54, aWidth, aHeight - 108, KBackground);
-            FillRect(aGc, 12, 62, aWidth - 24, 2, KCyan);
-
+            FillRect(aGc, 0, 38 * sy, aWidth, aHeight - 38 * sy, KBackground);
+            DrawTextBitmap(aGc, "SETTINGS", 20 * sx, 48 * sy, fs + 1, KCyan);
             if (aState.selectedSettingPage < 0)
             {
-                DrawTextBitmap(aGc, "SETTINGS", 20, 76, 1, KCyan);
-
-                const char* sections[5] =
-                {
-                    "DISPLAY", "WALLPAPER", "AUDIO", "INPUT", "SYSTEM"
-                };
-
-                const char* details[5] =
-                {
-                    "SCREEN RATIO AND SCALING",
-                    "STATIC AND ANIMATED BACKGROUND",
-                    "VOLUME AND SOUND MODE",
-                    "KEYBOARD AND TOUCH CONTROLS",
-                    "LANGUAGE AND FONT SIZE"
-                };
-
+                const char* sections[5] = {"DISPLAY", "WALLPAPER", "AUDIO", "INPUT", "SYSTEM"};
                 for (TInt i = 0; i < 5; ++i)
                 {
-                    const TInt y = 105 + i * 54;
-                    FillRect(aGc, 18, y, aWidth - 36, 46,
-                        (i == aState.selectedBinding) ? KBlue : KPanel);
-                    DrawTextBitmap(aGc, sections[i], 30, y + 8, 1, KWhite);
-                    DrawTextBitmap(aGc, details[i], 30, y + 25, 1, KMuted);
+                    const TInt y = (65 + i * 29) * sy;
+                    FillRect(aGc, 12 * sx, y, (aWidth / sx - 24) * sx, 25 * sy,
+                        i == aState.selectedBinding ? KBlue : KPanel);
+                    DrawTextBitmap(aGc, sections[i], 20 * sx, y + 8 * sy, fs, KWhite);
                 }
-                DrawTextBitmap(aGc, "TOUCH A SECTION TO OPEN", 20,
-                    aHeight - 75, 1, KMuted);
-            }
-            else if (aState.selectedSettingPage == 1)
-            {
-                DrawTextBitmap(aGc, "WALLPAPER MANAGER", 20, 76, 1, KCyan);
-                const char* wallpaperNames[3] =
-                {
-                    "DRAGON THEME",
-                    "MIDNIGHT BLUE",
-                    "AURORA CYAN"
-                };
-                const char* wallpaperInfo[3] =
-                {
-                    "BUILT IN LOW CPU THEME",
-                    "DARK BLUE BACKGROUND",
-                    "CYAN GREEN ACCENT"
-                };
-                for (TInt i = 0; i < 3; ++i)
-                {
-                    const TInt y = 112 + i * 42;
-                    FillRect(aGc, 18, y, aWidth - 36, 36,
-                        (aState.wallpaper.selected == i) ? KBlue : KPanel);
-                    DrawTextBitmap(aGc, wallpaperNames[i], 30, y + 6, 1, KWhite);
-                    DrawTextBitmap(aGc, wallpaperInfo[i], 30, y + 21, 1, KMuted);
-                }
-                DrawTextBitmap(aGc, "SELECT A BUILT IN THEME", 20,
-                    aHeight - 75, 1, KMuted);
-            }
-            else if (aState.selectedSettingPage == 3)
-            {
-                DrawTextBitmap(aGc, "INPUT KEY MAPPING", 20, 76, 1, KCyan);
-
-                const char* actions[13] =
-                {
-                    "MENU", "SELECT", "BACK", "UP", "DOWN", "LEFT", "RIGHT",
-                    "GBA A", "GBA B", "GBA START", "GBA SELECT", "GBA L", "GBA R"
-                };
-
-                for (TInt i = 0; i < 13; ++i)
-                {
-                    const TInt y = 101 + i * 18;
-                    const TDragonSPKeyAction action =
-                        (TDragonSPKeyAction)(i + EDragonSPKeyMenu);
-                    TInt keyCode = 0;
-                    for (TInt j = 0; j < aState.keyMap.count; ++j)
-                    {
-                        if (aState.keyMap.bindings[j].action == action)
-                        {
-                            keyCode = aState.keyMap.bindings[j].keyCode;
-                            break;
-                        }
-                    }
-
-                    FillRect(aGc, 14, y - 2, aWidth - 28, 16,
-                        (i == aState.selectedBinding) ? KBlue : KPanel);
-                    DrawTextBitmap(aGc, actions[i], 22, y + 2, 1, KWhite);
-                    if (keyCode > 0 && keyCode < 128)
-                    {
-                        char keyLabel[2];
-                        keyLabel[0] = (char)keyCode;
-                        keyLabel[1] = 0;
-                        DrawTextBitmap(aGc, keyLabel, aWidth - 42, y + 2, 1, KCyan);
-                    }
-                    else
-                    {
-                        DrawTextBitmap(aGc, "-", aWidth - 42, y + 2, 1, KCyan);
-                    }
-                }
-
-                DrawTextBitmap(aGc,
-                    aState.waitingForKey ? "PRESS A KEY NOW" : "TOUCH ROW TO CHANGE KEY",
-                    20, aHeight - 75, 1, aState.waitingForKey ? KCyan : KMuted);
             }
             else
             {
-                const char* pageTitles[5] =
-                {
-                    "DISPLAY SETTINGS",
-                    "WALLPAPER SETTINGS",
-                    "AUDIO SETTINGS",
-                    "INPUT SETTINGS",
-                    "SYSTEM SETTINGS"
-                };
-                const char* pageInfo[5] =
-                {
-                    "RATIO SCALE ORIENTATION",
-                    "DRAGON THEME GIF PNG JPG BMP",
-                    "VOLUME MONO STEREO",
-                    "KEYBOARD AND TOUCH MAPPING",
-                    "LANGUAGE FONT SIZE ABOUT"
-                };
-                DrawTextBitmap(aGc, pageTitles[aState.selectedSettingPage],
-                    20, 76, 1, KCyan);
-                FillRect(aGc, 18, 112, aWidth - 36, 92, KPanel);
-                DrawTextBitmap(aGc, pageInfo[aState.selectedSettingPage],
-                    30, 132, 1, KWhite);
-                DrawTextBitmap(aGc, "OPTIONS WILL BE CONFIGURABLE HERE",
-                    30, 158, 1, KMuted);
-                DrawTextBitmap(aGc, "BACKSPACE OR KELUAR TO RETURN",
-                    20, aHeight - 75, 1, KMuted);
+                const char* titles[5] = {"DISPLAY SETTINGS", "WALLPAPER MANAGER", "AUDIO SETTINGS", "INPUT KEY MAPPING", "SYSTEM SETTINGS"};
+                DrawTextBitmap(aGc, titles[aState.selectedSettingPage], 20 * sx, 66 * sy, fs, KWhite);
+                FillRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, KPanel);
+                DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
+                DrawTextBitmap(aGc, "BACK TO RETURN", 20 * sx, 190 * sy, fs, KMuted);
             }
         }
+
         if (aState.exitDialog)
         {
-            const TInt boxWidth = aWidth - 100;
-            const TInt boxHeight = 100;
-            const TInt boxX = 50;
+            const TInt boxWidth = aWidth - 100 * sx;
+            const TInt boxHeight = 50 * sy;
+            const TInt boxX = 50 * sx;
             const TInt boxY = (aHeight - boxHeight) / 2;
-
             FillRect(aGc, boxX, boxY, boxWidth, boxHeight, KCyan);
-            FillRect(
-                aGc,
-                boxX + 3,
-                boxY + 3,
-                boxWidth - 6,
-                boxHeight - 6,
-                KPanel
-            );
-
-            DrawTextBitmap(
-                aGc,
-                "EXIT DRAGONSP",
-                boxX + 22,
-                boxY + 20,
-                1,
-                KWhite
-            );
-
-            DrawTextBitmap(
-                aGc,
-                "TAP PILIH TO EXIT",
-                boxX + 22,
-                boxY + 48,
-                1,
-                KCyan
-            );
+            FillRect(aGc, boxX + 2 * sx, boxY + 2 * sy,
+                     boxWidth - 4 * sx, boxHeight - 4 * sy, KPanel);
+            DrawTextBitmap(aGc, "EXIT DRAGONSP", boxX + 12 * sx,
+                           boxY + 12 * sy, fs, KWhite);
         }
     }
 
@@ -682,95 +511,79 @@ namespace
         TInt aWidth,
         TInt aHeight)
     {
-        const TInt buttonY = aHeight - 48;
-        const TInt buttonWidth = (aWidth - 48) / 3;
+        const TInt sx = aWidth / 320 > 0 ? aWidth / 320 : 1;
+        const TInt sy = aHeight / 240 > 0 ? aHeight / 240 : 1;
+        const TInt x = aX / sx;
+        const TInt y = aY / sy;
 
-        if (aY >= buttonY && aY <= buttonY + 36)
+        if (y >= 218 && y <= 240)
         {
-            if (aX < 10 + buttonWidth)
+            if (x < 85)
             {
                 aState.menuVisible = !aState.menuVisible;
                 aState.exitDialog = EFalse;
             }
-            else if (aX < 19 + buttonWidth * 2)
-            {
-                if (aState.exitDialog)
-                    aState.running = EFalse;
-                else
-                    aState.menuVisible = EFalse;
-            }
-            else
+            else if (x >= 240)
             {
                 if (aState.settingsVisible)
                 {
-                    aState.settingsVisible = EFalse;
+                    if (aState.selectedSettingPage >= 0)
+                        aState.selectedSettingPage = -1;
+                    else
+                        aState.settingsVisible = EFalse;
                     aState.waitingForKey = EFalse;
-                    aState.selectedSettingPage = -1;
                 }
                 else
-                {
                     aState.exitDialog = ETrue;
-                }
             }
-
             return;
         }
 
         if (aState.exitDialog)
+        {
+            if (x >= 80 && x <= 240 && y >= 90 && y <= 155)
+                aState.running = EFalse;
+            else
+                aState.exitDialog = EFalse;
             return;
+        }
 
         if (aState.settingsVisible)
         {
-            if (aState.selectedSettingPage < 0)
+            if (aState.selectedSettingPage < 0 && y >= 65 && y < 210)
             {
-                if (aY >= 105 && aY < 105 + 5 * 54)
+                const TInt row = (y - 65) / 29;
+                if (row >= 0 && row < 5)
                 {
-                    const TInt row = (aY - 105) / 54;
-                    if (row >= 0 && row < 5)
-                    {
-                        aState.selectedBinding = row;
-                        aState.selectedSettingPage = row;
-                    }
+                    aState.selectedBinding = row;
+                    aState.selectedSettingPage = row;
                 }
             }
-            else if (aState.selectedSettingPage == 1 &&
-                     aY >= 112 && aY < 112 + 3 * 42)
+            else if (aState.selectedSettingPage == 1 && y >= 84 && y < 170)
             {
-                const TInt choice = (aY - 112) / 42;
+                const TInt choice = (y - 84) / 28;
                 if (choice >= 0 && choice < EDragonSPWallpaperCount)
                 {
                     aState.wallpaper.selected = choice;
                     DragonSPSaveWallpaper(aState.wallpaper);
                 }
             }
-            else if (aState.selectedSettingPage == 3 &&
-                     aY >= 99 && aY < 99 + 13 * 18)
+            else if (aState.selectedSettingPage == 3 && y >= 84 && y < 205)
             {
-                const TInt row = (aY - 99) / 18;
-                if (row >= 0 && row < 13)
-                {
-                    aState.selectedBinding = row;
-                    aState.waitingForKey = ETrue;
-                }
+                aState.selectedBinding = (y - 84) / 9;
+                aState.waitingForKey = ETrue;
             }
             return;
         }
 
-        const TInt menuY = 263;
-        const TInt menuHeight = 34;
-        const TInt menuWidth = (aWidth - 46) / 4;
-
-        if (aY >= menuY && aY < menuY + 2 * (menuHeight + 5))
+        if (y >= 190 && y <= 210 && x >= 55 && x < 270)
         {
-            const TInt col = aX / (menuWidth + 3);
-            const TInt row = (aY - menuY) / (menuHeight + 5);
-            const TInt index = row * 4 + col;
-
-            if (index >= 0 && index < 7)
+            const TInt index = (x - 55) / 53;
+            if (index >= 0 && index < 4)
             {
                 aState.selectedMenu = index;
                 aState.menuVisible = ETrue;
-                if (index == 4)
+                if (index == 3)
                 {
                     aState.settingsVisible = ETrue;
                     aState.waitingForKey = EFalse;
@@ -824,7 +637,7 @@ namespace
                 aState.running = EFalse;
             else if (aState.settingsVisible)
                 aState.waitingForKey = ETrue;
-            else if (aState.menuVisible && aState.selectedMenu == 4)
+            else if (aState.menuVisible && aState.selectedMenu == 3)
             {
                 aState.settingsVisible = ETrue;
                 aState.waitingForKey = EFalse;
@@ -852,25 +665,25 @@ namespace
 
         case EDragonSPKeyLeft:
             aState.selectedMenu =
-                (aState.selectedMenu + 6) % 7;
+                (aState.selectedMenu + 3) % 4;
             aState.menuVisible = ETrue;
             break;
 
         case EDragonSPKeyRight:
             aState.selectedMenu =
-                (aState.selectedMenu + 1) % 7;
+                (aState.selectedMenu + 1) % 4;
             aState.menuVisible = ETrue;
             break;
 
         case EDragonSPKeyUp:
             aState.selectedMenu =
-                (aState.selectedMenu + 3) % 7;
+                (aState.selectedMenu + 3) % 4;
             aState.menuVisible = ETrue;
             break;
 
         case EDragonSPKeyDown:
             aState.selectedMenu =
-                (aState.selectedMenu + 4) % 7;
+                (aState.selectedMenu + 1) % 4;
             aState.menuVisible = ETrue;
             break;
 
