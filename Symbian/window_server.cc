@@ -19,6 +19,12 @@ namespace
 
     struct TDragonSPState
     {
+        // Global home-screen focus: 0=view tabs, 1=game carousel,
+        // 2=quick actions, 3=bottom actions.
+        TInt focusArea;
+        TInt focusIndex;
+        TInt selectedView;
+        TInt selectedGame;
         TInt selectedMenu;
         TBool menuVisible;
         TBool exitDialog;
@@ -31,7 +37,11 @@ namespace
         TDragonSPWallpaperSettings wallpaper;
 
         TDragonSPState()
-            : selectedMenu(0),
+            : focusArea(1),
+              focusIndex(0),
+              selectedView(0),
+              selectedGame(0),
+              selectedMenu(0),
               menuVisible(EFalse),
               exitDialog(EFalse),
               running(ETrue),
@@ -46,6 +56,84 @@ namespace
             DragonSPLoadKeyMap(keyMap);
         }
     };
+
+    TInt FocusCount(TInt aArea)
+    {
+        switch (aArea)
+        {
+        case 0: return 3; // Grid, List, All Games
+        case 1: return 4; // Visible game cards
+        case 2: return 4; // Load, Category, Cheat, Settings
+        default: return 2; // Menu, Exit
+        }
+    }
+
+    void SetFocus(TDragonSPState& aState, TInt aArea, TInt aIndex)
+    {
+        if (aArea < 0) aArea = 0;
+        if (aArea > 3) aArea = 3;
+        const TInt count = FocusCount(aArea);
+        if (aIndex < 0) aIndex = 0;
+        if (aIndex >= count) aIndex = count - 1;
+        aState.focusArea = aArea;
+        aState.focusIndex = aIndex;
+        if (aArea == 0) aState.selectedView = aIndex;
+        if (aArea == 1) aState.selectedGame = aIndex;
+        if (aArea == 2)
+        {
+            aState.selectedMenu = aIndex;
+            aState.menuVisible = ETrue;
+        }
+    }
+
+    void MoveGlobalFocus(TDragonSPState& aState, TDragonSPKeyAction aDirection)
+    {
+        if (aState.settingsVisible)
+        {
+            if (aState.selectedSettingPage < 0)
+            {
+                if (aDirection == EDragonSPKeyUp)
+                    aState.selectedBinding = (aState.selectedBinding + 4) % 5;
+                else if (aDirection == EDragonSPKeyDown)
+                    aState.selectedBinding = (aState.selectedBinding + 1) % 5;
+            }
+            return;
+        }
+
+        if (aDirection == EDragonSPKeyLeft || aDirection == EDragonSPKeyRight)
+        {
+            const TInt delta = aDirection == EDragonSPKeyLeft ? -1 : 1;
+            const TInt count = FocusCount(aState.focusArea);
+            TInt next = (aState.focusIndex + delta + count) % count;
+            SetFocus(aState, aState.focusArea, next);
+            return;
+        }
+
+        if (aDirection == EDragonSPKeyUp)
+        {
+            if (aState.focusArea > 0)
+            {
+                const TInt target = aState.focusArea - 1;
+                TInt index = aState.focusIndex;
+                if (target == 0 && index > 2) index = 2;
+                SetFocus(aState, target, index);
+            }
+            else
+                SetFocus(aState, 3, 0);
+        }
+        else if (aDirection == EDragonSPKeyDown)
+        {
+            if (aState.focusArea < 3)
+            {
+                const TInt target = aState.focusArea + 1;
+                TInt index = aState.focusIndex;
+                if (target == 3 && index > 1) index = 1;
+                SetFocus(aState, target, index);
+            }
+            else
+                SetFocus(aState, 0, 0);
+        }
+    }
 
     void FillRect(
         CWindowGc& aGc,
@@ -414,10 +502,21 @@ namespace
 
         // View selector.
         FillRoundRect(aGc, 18 * sx, 49 * sy, 170 * sx, 20 * sy, 10 * sc, 0x00202B3D);
-        FillRoundRect(aGc, 20 * sx, 51 * sy, 48 * sx, 16 * sy, 8 * sc, KWhite);
-        DrawTextBitmap(aGc, "GRID", 30 * sx, 56 * sy, fs, KDark);
-        DrawTextBitmap(aGc, "LIST", 87 * sx, 56 * sy, fs, KMuted);
-        DrawTextBitmap(aGc, "ALL GAMES", 132 * sx, 56 * sy, fs, KMuted);
+        const TInt viewX[3] = {20, 76, 119};
+        const TInt viewW[3] = {48, 40, 67};
+        const char* viewNames[3] = {"GRID", "LIST", "ALL GAMES"};
+        for (TInt v = 0; v < 3; ++v)
+        {
+            const TBool focused = (!aState.settingsVisible && aState.focusArea == 0 && aState.focusIndex == v);
+            const TUint viewColor = (aState.selectedView == v) ? KWhite : 0x00202B3D;
+            if (focused)
+                FillRoundRect(aGc, (viewX[v] - 2) * sx, 49 * sy,
+                              (viewW[v] + 4) * sx, 20 * sy, 10 * sc, KCyan);
+            FillRoundRect(aGc, viewX[v] * sx, 51 * sy, viewW[v] * sx,
+                          16 * sy, 8 * sc, viewColor);
+            DrawTextBitmap(aGc, viewNames[v], (viewX[v] + 8) * sx,
+                           56 * sy, fs, (aState.selectedView == v) ? KDark : (focused ? KWhite : KMuted));
+        }
 
         // Selected game heading.
         DrawTextBitmap(aGc, "GBA", 18 * sx, 79 * sy, fs + 1, KMuted);
@@ -436,7 +535,7 @@ namespace
             const TInt x = 10 * sx + i * (cardW + gap);
             FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
                           cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
-                          i == 0 ? KCyan : 0x00202B3D);
+                          ((!aState.settingsVisible && aState.focusArea == 1 && aState.focusIndex == i) ? KCyan : 0x00202B3D));
             FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc, coverColors[i]);
             FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
                           cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
@@ -471,7 +570,8 @@ namespace
         {
             const TInt x = (58 + i * 53) * sx;
             FillRoundRect(aGc, x, 190 * sy, 42 * sx, 18 * sy, 6 * sc,
-                          (aState.menuVisible && aState.selectedMenu == i) ? KCyan : 0x00313B54);
+                          (!aState.settingsVisible && aState.focusArea == 2 &&
+                           aState.focusIndex == i) ? KCyan : 0x00313B54);
             FillRoundRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, 5 * sc, menuColors[i]);
             // Simple icon marks.
             FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
@@ -480,8 +580,12 @@ namespace
 
         // Bottom actions.
         const TInt buttonY = 218 * sy;
-        FillRoundRect(aGc, 8 * sx, buttonY, 72 * sx, 17 * sy, 9 * sc, 0x00313B54);
-        FillRoundRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 9 * sc, 0x00313B54);
+        const TBool menuFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 0);
+        const TBool exitFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 1);
+        FillRoundRect(aGc, 8 * sx, buttonY, 72 * sx, 17 * sy, 9 * sc,
+                      menuFocused ? KCyan : 0x00313B54);
+        FillRoundRect(aGc, (aWidth / sx - 80) * sx, buttonY, 72 * sx, 17 * sy, 9 * sc,
+                      exitFocused ? KCyan : 0x00313B54);
         DrawTextBitmap(aGc, "MENU", 25 * sx, 224 * sy, fs, KWhite);
         DrawTextBitmap(aGc, "EXIT", (aWidth / sx - 58) * sx, 224 * sy, fs, KWhite);
 
@@ -540,11 +644,13 @@ namespace
         {
             if (x < 85)
             {
+                SetFocus(aState, 3, 0);
                 aState.menuVisible = !aState.menuVisible;
                 aState.exitDialog = EFalse;
             }
             else if (x >= 240)
             {
+                SetFocus(aState, 3, 1);
                 if (aState.settingsVisible)
                 {
                     if (aState.selectedSettingPage >= 0)
@@ -596,11 +702,27 @@ namespace
             return;
         }
 
+        // Touch selection updates the same global focus used by the D-pad.
+        if (y >= 49 && y <= 70 && x >= 18 && x <= 188)
+        {
+            if (x < 72) SetFocus(aState, 0, 0);
+            else if (x < 119) SetFocus(aState, 0, 1);
+            else SetFocus(aState, 0, 2);
+            return;
+        }
+        if (y >= 94 && y <= 164 && x >= 8 && x < 304)
+        {
+            const TInt card = (x - 10) / 74;
+            if (card >= 0 && card < 4) SetFocus(aState, 1, card);
+            return;
+        }
+
         if (y >= 190 && y <= 210 && x >= 55 && x < 270)
         {
             const TInt index = (x - 55) / 53;
             if (index >= 0 && index < 4)
             {
+                SetFocus(aState, 2, index);
                 aState.selectedMenu = index;
                 aState.menuVisible = ETrue;
                 if (index == 3)
@@ -657,15 +779,23 @@ namespace
                 aState.running = EFalse;
             else if (aState.settingsVisible)
                 aState.waitingForKey = ETrue;
-            else if (aState.menuVisible && aState.selectedMenu == 3)
+            else if (aState.focusArea == 3 && aState.focusIndex == 1)
+                aState.exitDialog = ETrue;
+            else if (aState.focusArea == 3 && aState.focusIndex == 0)
+                aState.menuVisible = !aState.menuVisible;
+            else if (aState.focusArea == 2 && aState.focusIndex == 3)
             {
                 aState.settingsVisible = ETrue;
                 aState.waitingForKey = EFalse;
                 aState.selectedBinding = 0;
                 aState.selectedSettingPage = -1;
             }
-            else
-                aState.menuVisible = EFalse;
+            else if (aState.focusArea == 2 && aState.focusIndex == 0)
+                aState.menuVisible = EFalse; // Load action entry point
+            else if (aState.focusArea == 1)
+                aState.menuVisible = EFalse; // Activate selected game entry point
+            else if (aState.focusArea == 0)
+                aState.selectedView = aState.focusIndex;
             break;
 
         case EDragonSPKeyBack:
@@ -684,27 +814,10 @@ namespace
             break;
 
         case EDragonSPKeyLeft:
-            aState.selectedMenu =
-                (aState.selectedMenu + 3) % 4;
-            aState.menuVisible = ETrue;
-            break;
-
         case EDragonSPKeyRight:
-            aState.selectedMenu =
-                (aState.selectedMenu + 1) % 4;
-            aState.menuVisible = ETrue;
-            break;
-
         case EDragonSPKeyUp:
-            aState.selectedMenu =
-                (aState.selectedMenu + 3) % 4;
-            aState.menuVisible = ETrue;
-            break;
-
         case EDragonSPKeyDown:
-            aState.selectedMenu =
-                (aState.selectedMenu + 1) % 4;
-            aState.menuVisible = ETrue;
+            MoveGlobalFocus(aState, action);
             break;
 
         // Tombol GBA disediakan untuk integrasi input emulator.
