@@ -1313,9 +1313,9 @@ void DrawCard(
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, y, cardSize, cardSize, 7 * sc);
-                // Match the small title position used on Grid cover cards.
-                // Draw it only when a real cover is available.
-                if (hasAllGamesCover)
+                // Show the small title only when no real cover is available.
+                // When a cover exists, keep the cover card free of title text.
+                if (!hasAllGamesCover)
                 {
                     DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                                   x + 5 * sx, y + 49 * sy, fs,
