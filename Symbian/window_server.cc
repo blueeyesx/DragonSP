@@ -122,6 +122,9 @@ namespace
         TInt gameCount;
         TInt gridScrollOffset;
         TInt allGamesScrollOffset;
+        TBool pointerTracking;
+        TInt pointerStartX;
+        TInt pointerStartY;
 
         TDragonSPState()
             : focusArea(1),
@@ -141,7 +144,10 @@ namespace
               language(0),
               gameCount(0),
               gridScrollOffset(0),
-              allGamesScrollOffset(0)
+              allGamesScrollOffset(0),
+              pointerTracking(EFalse),
+              pointerStartX(0),
+              pointerStartY(0)
         {
             DragonSPDefaultKeyMap(keyMap);
             DragonSPDefaultWallpaper(wallpaper);
@@ -1321,20 +1327,50 @@ namespace
                     window.Invalidate();
                 }
                 else if (event.Handle() == 2 &&
-                         event.Type() == EEventPointer &&
-                         event.Pointer()->iType == TPointerEvent::EButton1Down)
+                         event.Type() == EEventPointer)
                 {
-                    const TPoint position = event.Pointer()->iPosition;
+                    const TPointerEvent& pointer = *event.Pointer();
+                    if (pointer.iType == TPointerEvent::EButton1Down)
+                    {
+                        state.pointerTracking = ETrue;
+                        state.pointerStartX = pointer.iPosition.iX;
+                        state.pointerStartY = pointer.iPosition.iY;
+                    }
+                    else if (pointer.iType == TPointerEvent::EButton1Up &&
+                             state.pointerTracking)
+                    {
+                        state.pointerTracking = EFalse;
+                        const TInt sx = size.iWidth / 320 > 0 ? size.iWidth / 320 : 1;
+                        const TInt sy = size.iHeight / 240 > 0 ? size.iHeight / 240 : 1;
+                        const TInt dx = pointer.iPosition.iX - state.pointerStartX;
+                        const TInt dy = pointer.iPosition.iY - state.pointerStartY;
+                        const TInt startX = state.pointerStartX / sx;
+                        const TInt startY = state.pointerStartY / sy;
 
-                    HandleTap(
-                        state,
-                        position.iX,
-                        position.iY,
-                        size.iWidth,
-                        size.iHeight
-                    );
-
-                    window.Invalidate();
+                        // Horizontal swipe in the Grid game-card area changes
+                        // the selected ROM. A short movement remains a normal tap.
+                        if (!state.settingsVisible && !state.exitDialog &&
+                            !state.menuVisible && state.selectedView == 0 &&
+                            startY >= 85 && startY <= 180 &&
+                            (dx <= -30 * sx || dx >= 30 * sx) &&
+                            (dy < 0 ? -dy : dy) <= 45 * sy)
+                        {
+                            state.focusArea = 1;
+                            MoveGlobalFocus(state, dx < 0 ?
+                                EDragonSPKeyRight : EDragonSPKeyLeft);
+                        }
+                        else
+                        {
+                            HandleTap(
+                                state,
+                                pointer.iPosition.iX,
+                                pointer.iPosition.iY,
+                                size.iWidth,
+                                size.iHeight
+                            );
+                        }
+                        window.Invalidate();
+                    }
                 }
 
                 if (state.running)
