@@ -279,7 +279,6 @@ namespace
         if (aIndex >= count) aIndex = count - 1;
         aState.focusArea = aArea;
         aState.focusIndex = aIndex;
-        if (aArea == 0) aState.selectedView = aIndex;
         if (aArea == 1) aState.selectedGame = aIndex;
         if (aArea == 2)
         {
@@ -428,7 +427,7 @@ namespace
         }
         if (best < 0)
         {
-            for (TInt i = 0; i < 13; ++i)
+            for (TInt i = 0; i < 7; ++i)
             {
                 if (i == current) continue;
                 const TInt dx = nodeX[i] - nodeX[current];
