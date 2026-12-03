@@ -20,6 +20,7 @@ namespace
 
     _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
     _LIT(KViewFile, "C:\\Data\\DragonSP\\view.dat");
+    _LIT(KQuickMenuFile, "C:\\Data\\DragonSP\\quick_menu.dat");
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
     _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
     const TInt KVisibleGridGames = 4;
@@ -129,6 +130,37 @@ namespace
         fs.Close();
     }
 
+    void LoadQuickMenu(TBool& aEnabled)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        RFile file;
+        if (file.Open(fs, KQuickMenuFile, EFileRead | EFileShareReadersOnly) == KErrNone)
+        {
+            TBuf8<4> data;
+            if (file.Read(data) == KErrNone && data.Length() > 0)
+                aEnabled = (data[0] == '1');
+            file.Close();
+        }
+        fs.Close();
+    }
+
+    void SaveQuickMenu(TBool aEnabled)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        fs.MkDirAll(KLanguageFolder);
+        RFile file;
+        if (file.Replace(fs, KQuickMenuFile, EFileWrite | EFileShareExclusive) == KErrNone)
+        {
+            TBuf8<1> data;
+            data.Append((TUint8)(aEnabled ? '1' : '0'));
+            file.Write(data);
+            file.Close();
+        }
+        fs.Close();
+    }
+
     struct TDragonSPState;
     void ScanDragonSPGames(TDragonSPState& aState);
 
@@ -142,6 +174,7 @@ namespace
         TInt selectedGame;
         TInt selectedMenu;
         TBool menuVisible;
+        TBool quickMenuEnabled;
         TBool menuInfoVisible;
         TInt menuInfoItem;
         TBool exitDialog;
@@ -175,6 +208,7 @@ namespace
               selectedGame(0),
               selectedMenu(0),
               menuVisible(EFalse),
+              quickMenuEnabled(EFalse),
               menuInfoVisible(EFalse),
               menuInfoItem(0),
               exitDialog(EFalse),
@@ -204,6 +238,7 @@ namespace
             DragonSPLoadKeyMap(keyMap);
             LoadLanguage(language);
             LoadView(selectedView);
+            LoadQuickMenu(quickMenuEnabled);
             ScanDragonSPGames(*this);
         }
 
@@ -326,6 +361,11 @@ namespace
                 else if (aDirection == EDragonSPKeyDown)
                     aState.selectedBinding =
                         (aState.selectedBinding + 1) % 6;
+            }
+            else if (aState.selectedSettingPage == 0)
+            {
+                if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
+                    aState.selectedSettingOption = 2 - aState.selectedSettingOption;
             }
             else if (aState.selectedSettingPage == 5)
             {
@@ -967,6 +1007,37 @@ namespace
                              (i == aState.selectedGame - aState.gridScrollOffset) ? KCyan : KMuted);
         }
 
+        // Optional Quick Menu is shown only in Grid mode when enabled in Display settings.
+        if (aState.selectedView == 0 && aState.quickMenuEnabled)
+        {
+            const TInt panelX = 46 * sx;
+            const TInt panelY = 178 * sy;
+            const TInt panelW = 228 * sx;
+            const TInt panelH = 39 * sy;
+            FillRoundRect(aGc, panelX, panelY, panelW, panelH, 9 * sc, 0x00202B3D);
+            FillRoundRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
+                          panelW - 4 * sx, panelH - 4 * sy, 8 * sc, 0x00192335);
+            DrawTextBitmap(aGc, aState.language ? "MENU CEPAT" : "QUICK MENU",
+                           142 * sx, 181 * sy, fs, KMuted);
+            const char* quickItems[4] = {
+                aState.language ? "MUAT" : "LOAD",
+                aState.language ? "KATEGORI" : "CATEGORY",
+                "CHEAT",
+                aState.language ? "PENGATURAN" : "SETTINGS"
+            };
+            const TUint quickColors[4] = {0x006A493B, 0x003D3B66, 0x00452A69, 0x002B3658};
+            for (TInt i = 0; i < 4; ++i)
+            {
+                const TInt x = (58 + i * 53) * sx;
+                FillRoundRect(aGc, x, 190 * sy, 42 * sx, 18 * sy,
+                              6 * sc, 0x00313B54);
+                FillRoundRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy,
+                              5 * sc, quickColors[i]);
+                FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
+                DrawTextBitmap(aGc, quickItems[i], x + 2 * sx, 202 * sy, fs, KWhite);
+            }
+        }
+
         // Bottom actions.
         const TInt buttonY = 218 * sy;
         const TBool menuFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 0);
@@ -1048,7 +1119,20 @@ namespace
                 const char* titles[6] = {aState.language ? "PENGATURAN TAMPILAN" : "DISPLAY SETTINGS", aState.language ? "PENGELOLA WALLPAPER" : "WALLPAPER MANAGER", aState.language ? "PENGATURAN AUDIO" : "AUDIO SETTINGS", aState.language ? "PENGATURAN TOMBOL" : "INPUT KEY MAPPING", aState.language ? "PENGATURAN SISTEM" : "SYSTEM SETTINGS", aState.language ? "PILIH BAHASA" : "LANGUAGE"};
                 DrawTextBitmap(aGc, titles[aState.selectedSettingPage], 20 * sx, 66 * sy, fs, KWhite);
                 FillRoundRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, 8 * sc, KPanel);
-                if (aState.selectedSettingPage == 5)
+                if (aState.selectedSettingPage == 0)
+                {
+                    DrawTextBitmap(aGc, aState.language ? "MENU CEPAT DI MODE GRID" : "QUICK MENU IN GRID MODE", 22 * sx, 98 * sy, fs, KCyan);
+                    FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
+                                  aState.selectedSettingOption == 0 ? KCyan :
+                                  (aState.quickMenuEnabled ? KBlue : KPanelLight));
+                    FillRoundRect(aGc, 154 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
+                                  aState.selectedSettingOption == 1 ? KCyan :
+                                  (!aState.quickMenuEnabled ? KBlue : KPanelLight));
+                    DrawTextBitmap(aGc, aState.language ? "AKTIF" : "ON", 66 * sx, 125 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "NONAKTIF" : "OFF", 194 * sx, 125 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "PILIH DENGAN KIRI / KANAN" : "LEFT / RIGHT TO SELECT", 20 * sx, 166 * sy, fs, KMuted);
+                }
+                else if (aState.selectedSettingPage == 5)
                 {
                     DrawTextBitmap(aGc, aState.language ? "PILIH BAHASA" : "SELECT LANGUAGE", 22 * sx, 98 * sy, fs, KCyan);
                     FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
@@ -1062,7 +1146,8 @@ namespace
                 else
                     DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
                 FillRoundRect(aGc, 12 * sx, 178 * sy, 92 * sx, 22 * sy, 7 * sc,
-                              (aState.selectedSettingPage == 5 && aState.selectedSettingOption == 2) ? KCyan : KPanel);
+                              ((aState.selectedSettingPage == 5 && aState.selectedSettingOption == 2) ||
+                               (aState.selectedSettingPage == 0 && aState.selectedSettingOption == 2)) ? KCyan : KPanel);
                 DrawTextBitmap(aGc, aState.language ? "KEMBALI" : "BACK", 22 * sx, 186 * sy, fs, KWhite);
             }
         }
@@ -1226,6 +1311,16 @@ namespace
                     aState.selectedSettingPage = row;
                 }
             }
+            else if (aState.selectedSettingPage == 0 && y >= 84 && y < 170)
+            {
+                const TInt choice = (y - 84) / 28;
+                if (choice == 0 || choice == 1)
+                {
+                    aState.quickMenuEnabled = (choice == 0);
+                    SaveQuickMenu(aState.quickMenuEnabled);
+                    aState.selectedSettingOption = choice;
+                }
+            }
             else if (aState.selectedSettingPage == 1 && y >= 84 && y < 170)
             {
                 const TInt choice = (y - 84) / 28;
@@ -1239,6 +1334,25 @@ namespace
             {
                 aState.selectedBinding = (y - 84) / 9;
                 aState.waitingForKey = ETrue;
+            }
+            return;
+        }
+
+        // Quick Menu touch actions are available only in enabled Grid mode.
+        if (aState.selectedView == 0 && aState.quickMenuEnabled &&
+            y >= 190 && y <= 209 && x >= 55 && x < 270)
+        {
+            const TInt item = (x - 58) / 53;
+            if (item == 3)
+            {
+                aState.settingsVisible = ETrue;
+                aState.selectedBinding = 0;
+                aState.selectedSettingPage = -1;
+            }
+            else if (item >= 0 && item < 3)
+            {
+                aState.menuInfoItem = item;
+                aState.menuInfoVisible = ETrue;
             }
             return;
         }
@@ -1353,6 +1467,16 @@ namespace
             {
                 if (aState.dialogFocus == 0) aState.running = EFalse;
                 else aState.exitDialog = EFalse;            }
+            else if (aState.settingsVisible && aState.selectedSettingPage == 0)
+            {
+                if (aState.selectedSettingOption == 2)
+                    aState.selectedSettingPage = -1;
+                else
+                {
+                    aState.quickMenuEnabled = !aState.quickMenuEnabled;
+                    SaveQuickMenu(aState.quickMenuEnabled);
+                }
+            }
             else if (aState.settingsVisible && aState.selectedSettingPage == 5)
             {
                 if (aState.selectedSettingOption == 2)
