@@ -1392,27 +1392,25 @@ namespace
                         const TInt startX = state.pointerStartX / sx;
                         const TInt startY = state.pointerStartY / sy;
 
-                        // Be tolerant of diagonal finger movement and start
-                        // positions near the edge of the carousel. Horizontal
-                        // travel must dominate, but a small vertical drift is OK.
+                        // View-aware touch gestures:
+                        // Grid and All Games use horizontal swipes; List uses vertical swipes.
                         const TInt absDx = dx < 0 ? -dx : dx;
                         const TInt absDy = dy < 0 ? -dy : dy;
+                        TBool gestureHandled = EFalse;
+
                         if (!state.settingsVisible && !state.exitDialog &&
-                            state.selectedView == 0 &&
+                            state.gameCount > 0 && state.selectedView == 0 &&
                             startY >= 72 && startY <= 185 &&
                             absDx >= 24 * sx &&
                             absDx * 10 >= absDy * 6)
                         {
                             state.focusArea = 1;
                             const TInt swipeDistance = absDx;
-                            // Each ~40 logical pixels advances one game;
-                            // longer swipes skip multiple entries at once.
                             TInt steps = (swipeDistance + 39 * sx) / (40 * sx);
                             if (steps < 1) steps = 1;
 
                             const TInt oldGridOffset = state.gridScrollOffset;
-                            const TInt lastGame =
-                                state.gameCount > 0 ? state.gameCount - 1 : 0;
+                            const TInt lastGame = state.gameCount - 1;
                             if (dx < 0)
                                 state.selectedGame += steps;
                             else
@@ -1439,8 +1437,61 @@ namespace
                                 state.gridAnimationFrame = 0;
                                 state.gridAnimationActive = ETrue;
                             }
+                            gestureHandled = ETrue;
                         }
-                        else
+                        else if (!state.settingsVisible && !state.exitDialog &&
+                                 state.gameCount > 0 && state.selectedView == 2 &&
+                                 startY >= 88 && startY <= 210 &&
+                                 absDx >= 24 * sx &&
+                                 absDx * 10 >= absDy * 6)
+                        {
+                            // All Games is a 4x2 grid. Each horizontal swipe
+                            // moves the selected tile; the viewport follows in
+                            // pages of eight without disturbing the 4x2 layout.
+                            state.focusArea = 1;
+                            TInt steps = (absDx + 59 * sx) / (60 * sx);
+                            if (steps < 1) steps = 1;
+                            const TInt lastGame = state.gameCount - 1;
+                            if (dx < 0)
+                                state.selectedGame += steps;
+                            else
+                                state.selectedGame -= steps;
+                            if (state.selectedGame < 0)
+                                state.selectedGame = 0;
+                            if (state.selectedGame > lastGame)
+                                state.selectedGame = lastGame;
+
+                            state.allGamesScrollOffset =
+                                (state.selectedGame / KVisibleAllGames) *
+                                KVisibleAllGames;
+                            state.focusIndex = state.selectedGame;
+                            gestureHandled = ETrue;
+                        }
+                        else if (!state.settingsVisible && !state.exitDialog &&
+                                 state.gameCount > 0 && state.selectedView == 1 &&
+                                 startY >= 90 && startY <= 174 &&
+                                 absDy >= 20 * sy &&
+                                 absDy * 10 >= absDx * 6)
+                        {
+                            // List rows are 19 logical pixels high. Swiping
+                            // up advances to later games; swiping down goes back.
+                            state.focusArea = 1;
+                            TInt steps = (absDy + 9 * sy) / (19 * sy);
+                            if (steps < 1) steps = 1;
+                            const TInt lastGame = state.gameCount - 1;
+                            if (dy < 0)
+                                state.selectedGame += steps;
+                            else
+                                state.selectedGame -= steps;
+                            if (state.selectedGame < 0)
+                                state.selectedGame = 0;
+                            if (state.selectedGame > lastGame)
+                                state.selectedGame = lastGame;
+                            state.focusIndex = state.selectedGame;
+                            gestureHandled = ETrue;
+                        }
+
+                        if (!gestureHandled)
                         {
                             HandleTap(
                                 state,
