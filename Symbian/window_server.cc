@@ -589,6 +589,25 @@ namespace
         );
     }
 
+    // Gradient palette values are authored as 0x00RRGGBB.
+    // Use TRgb(red, green, blue), because TRgb(TUint32) expects legacy
+    // 0x00BBGGRR ordering and would swap red and blue.
+    void FillRgbRect(CWindowGc& aGc, TInt aX, TInt aY,
+                     TInt aWidth, TInt aHeight, TUint aRgb)
+    {
+        if (aWidth <= 0 || aHeight <= 0)
+            return;
+
+        const TInt red = (aRgb >> 16) & 255;
+        const TInt green = (aRgb >> 8) & 255;
+        const TInt blue = aRgb & 255;
+
+        aGc.SetPenStyle(CGraphicsContext::ENullPen);
+        aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+        aGc.SetBrushColor(TRgb(red, green, blue));
+        aGc.DrawRect(TRect(aX, aY, aX + aWidth, aY + aHeight));
+    }
+
     void FillRoundRect(
         CWindowGc& aGc,
         TInt aX,
@@ -683,8 +702,8 @@ namespace
             const TInt lineWidth = aWidth - 2 * inset;
             if (lineWidth <= 0) continue;
             const TInt band = (row * 11) / aHeight;
-            FillRect(aGc, aX + inset, aY + row, lineWidth, 1,
-                     CardGradientColor(aGameIndex, band));
+            FillRgbRect(aGc, aX + inset, aY + row, lineWidth, 1,
+                        CardGradientColor(aGameIndex, band));
         }
     }
 
