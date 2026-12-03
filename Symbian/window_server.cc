@@ -1028,6 +1028,44 @@ namespace
         return drawn;
     }
 
+    // Mask the four cover corners to match the rounded inner Grid card.
+    // The mask color is the same card fill drawn immediately before the cover.
+    void MaskRoundedCoverCorners(CWindowGc& aGc, TInt aX, TInt aY,
+                                 TInt aWidth, TInt aHeight,
+                                 TInt aRadius, TUint aBackground)
+    {
+        if (aRadius <= 0 || aWidth <= 0 || aHeight <= 0)
+            return;
+
+        aGc.SetPenStyle(CGraphicsContext::ENullPen);
+        aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+        aGc.SetBrushColor(TRgb(aBackground));
+
+        for (TInt row = 0; row < aRadius; ++row)
+        {
+            const TInt dy = aRadius - row - 1;
+            TInt extent = 0;
+            while ((extent + 1) * (extent + 1) + dy * dy <=
+                   aRadius * aRadius)
+                ++extent;
+
+            const TInt mask = aRadius - extent;
+            if (mask <= 0)
+                continue;
+
+            aGc.DrawRect(TRect(aX, aY + row,
+                               aX + mask, aY + row + 1));
+            aGc.DrawRect(TRect(aX + aWidth - mask, aY + row,
+                               aX + aWidth, aY + row + 1));
+
+            const TInt bottomY = aY + aHeight - row - 1;
+            aGc.DrawRect(TRect(aX, bottomY,
+                               aX + mask, bottomY + 1));
+            aGc.DrawRect(TRect(aX + aWidth - mask, bottomY,
+                               aX + aWidth, bottomY + 1));
+        }
+    }
+
 void DrawCard(
         CWindowGc& aGc,
         TInt aX,
@@ -1284,9 +1322,17 @@ void DrawCard(
                               coverColors[gameIndex % 4]);
                 // Real cover fills the card up to the focus frame.
                 // Show the placeholder and small title only when no cover exists.
+                const TUint cardBackground = coverColors[gameIndex % 4];
                 const TBool hasCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, cardY, cardW, cardH);
+                if (hasCover)
+                {
+                    // Match the 8*sc corner radius of the inner card while
+                    // leaving the outer 9*sc focus frame unchanged.
+                    MaskRoundedCoverCorners(aGc, x, cardY, cardW, cardH,
+                                            8 * sc, cardBackground);
+                }
                 if (!hasCover)
                 {
                     const TInt iconSize = 38 * sc;
