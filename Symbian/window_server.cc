@@ -7,6 +7,7 @@
 #include <w32std.h>
 #include <f32file.h>
 #include <fbs.h>
+#include <imageconversion.h>
 
 namespace
 {
@@ -878,8 +879,83 @@ namespace
         DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
     }
 
-        // Load a per-game BMP cover from removable storage first, then internal
-    // storage. The cover filename matches the ROM name without its extension.
+        class TCoverDecodeActive : public CActive
+    {
+    public:
+        TCoverDecodeActive(CImageDecoder& aDecoder, CFbsBitmap& aBitmap)
+            : CActive(EPriorityStandard), iDecoder(aDecoder)
+        {
+            CActiveScheduler::Add(this);
+            iDecoder.Convert(&iStatus, aBitmap);
+            SetActive();
+        }
+
+        ~TCoverDecodeActive()
+        {
+            Cancel();
+        }
+
+        TInt Result() const { return iStatus.Int(); }
+
+    private:
+        void RunL()
+        {
+            CActiveScheduler::Stop();
+        }
+
+        void DoCancel()
+        {
+            iDecoder.Cancel();
+        }
+
+    private:
+        CImageDecoder& iDecoder;
+    };
+
+    TInt DrawJpegCover(CWindowGc& aGc, const TDesC& aPath,
+                       TInt aX, TInt aY, TInt aWidth, TInt aHeight)
+    {
+        CActiveScheduler* scheduler = new CActiveScheduler;
+        if (scheduler == NULL)
+            return KErrNoMemory;
+        CActiveScheduler::Install(scheduler);
+
+        RFs fs;
+        CImageDecoder* decoder = NULL;
+        CFbsBitmap* bitmap = NULL;
+        TCoverDecodeActive* request = NULL;
+        TInt result = fs.Connect();
+
+        if (result == KErrNone)
+        {
+            TRAP(result,
+                decoder = CImageDecoder::FileNewL(fs, aPath);
+                bitmap = new (ELeave) CFbsBitmap;
+                User::LeaveIfError(bitmap->Create(
+                    decoder->FrameInfo().iOverallSizeInPixels, EColor16M));
+                request = new (ELeave) TCoverDecodeActive(*decoder, *bitmap);
+                CActiveScheduler::Start();
+                User::LeaveIfError(request->Result());
+            );
+        }
+
+        if (result == KErrNone && bitmap != NULL)
+        {
+            aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
+                           bitmap);
+        }
+
+        delete request;
+        delete bitmap;
+        delete decoder;
+        fs.Close();
+        CActiveScheduler::Install(NULL);
+        delete scheduler;
+        return result;
+    }
+
+    // Cover names match the ROM basename. BMP uses the bitmap server directly;
+    // JPG/JPEG use Symbian's Image Conversion Library decoder.
     TBool DrawGridGameCover(CWindowGc& aGc, const TDesC& aRomName,
                             TInt aX, TInt aY, TInt aWidth, TInt aHeight)
     {
@@ -900,27 +976,35 @@ namespace
             return EFalse;
 
         TBool drawn = EFalse;
+        const TPtrC extensions[] = {_L(".bmp"), _L(".jpg"), _L(".jpeg")};
+        for (TInt drive = 0; drive < 2 && !drawn; ++drive)
         {
-            TFileName coverPath;
-            coverPath.Copy(_L("E:\\DragonSP\\Covers\\"));
-            coverPath.Append(aRomName.Left(baseLength));
-            coverPath.Append(_L(".bmp"));
-
-            CFbsBitmap bitmap;
-            TInt err = bitmap.Load(coverPath);
-            if (err != KErrNone)
+            for (TInt ext = 0; ext < 3 && !drawn; ++ext)
             {
-                coverPath.Copy(_L("C:\\DragonSP\\Covers\\"));
+                TFileName coverPath;
+                if (drive == 0)
+                    coverPath.Copy(_L("E:\\DragonSP\\Covers\\"));
+                else
+                    coverPath.Copy(_L("C:\\DragonSP\\Covers\\"));
                 coverPath.Append(aRomName.Left(baseLength));
-                coverPath.Append(_L(".bmp"));
-                err = bitmap.Load(coverPath);
-            }
+                coverPath.Append(extensions[ext]);
 
-            if (err == KErrNone)
-            {
-                aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
-                               &bitmap);
-                drawn = ETrue;
+                if (ext == 0)
+                {
+                    CFbsBitmap bitmap;
+                    if (bitmap.Load(coverPath) == KErrNone)
+                    {
+                        aGc.DrawBitmap(
+                            TRect(aX, aY, aX + aWidth, aY + aHeight),
+                            &bitmap);
+                        drawn = ETrue;
+                    }
+                }
+                else if (DrawJpegCover(aGc, coverPath, aX, aY,
+                                       aWidth, aHeight) == KErrNone)
+                {
+                    drawn = ETrue;
+                }
             }
         }
         bitmapSession.Disconnect();
