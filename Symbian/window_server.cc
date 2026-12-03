@@ -1979,7 +1979,16 @@ namespace
                     {
                         state.titleMarqueeFrame = 0;
                         ++state.titleMarqueeOffset;
-                        if (state.titleMarqueeOffset >= (focusedLength + 3) * 6 * (state.fontSize + 1))
+                        const TInt marqueeSx =
+                            size.iWidth / 320 > 0 ? size.iWidth / 320 : 1;
+                        const TInt marqueeSy =
+                            size.iHeight / 240 > 0 ? size.iHeight / 240 : 1;
+                        const TInt marqueeScale =
+                            marqueeSx < marqueeSy ? marqueeSx : marqueeSy;
+                        const TInt marqueeTextScale =
+                            (marqueeScale > 1 ? 2 : 1) + 1;
+                        if (state.titleMarqueeOffset >=
+                            (focusedLength + 3) * 6 * marqueeTextScale)
                             state.titleMarqueeOffset = 0;
                         window.Invalidate();
                     }
