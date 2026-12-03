@@ -364,8 +364,12 @@ namespace
             }
             else if (aState.selectedSettingPage == 0)
             {
-                if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
-                    aState.selectedSettingOption = 2 - aState.selectedSettingOption;
+                if (aDirection == EDragonSPKeyLeft)
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 2) % 3;
+                else if (aDirection == EDragonSPKeyRight)
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 1) % 3;
+                else if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
+                    aState.selectedSettingOption = 2;
             }
             else if (aState.selectedSettingPage == 5)
             {
@@ -1473,7 +1477,7 @@ namespace
                     aState.selectedSettingPage = -1;
                 else
                 {
-                    aState.quickMenuEnabled = !aState.quickMenuEnabled;
+                    aState.quickMenuEnabled = (aState.selectedSettingOption == 0);
                     SaveQuickMenu(aState.quickMenuEnabled);
                 }
             }
