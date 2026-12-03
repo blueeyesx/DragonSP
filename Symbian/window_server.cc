@@ -1041,15 +1041,22 @@ namespace
         aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
         aGc.SetBrushColor(TRgb(aBackground));
 
+        // Pixel-center circle coverage keeps all four corners symmetric
+        // and avoids the pointed shape from the previous integer estimate.
         for (TInt row = 0; row < aRadius; ++row)
         {
-            const TInt dy = aRadius - row - 1;
-            TInt extent = 0;
-            while ((extent + 1) * (extent + 1) + dy * dy <=
-                   aRadius * aRadius)
-                ++extent;
+            const TInt dy2 = 2 * aRadius - (2 * row + 1);
+            TInt mask = 0;
+            for (TInt col = 0; col < aRadius; ++col)
+            {
+                const TInt dx2 = 2 * aRadius - (2 * col + 1);
+                if (dx2 * dx2 + dy2 * dy2 >
+                    4 * aRadius * aRadius)
+                    ++mask;
+                else
+                    break;
+            }
 
-            const TInt mask = aRadius - extent;
             if (mask <= 0)
                 continue;
 
