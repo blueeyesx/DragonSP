@@ -881,8 +881,21 @@ namespace
         DrawTextBitmap(aGc, aState.language ? "MODE" : "VIEW",
                        238 * sx, 62 * sy, fs, KMuted);
 
-        // GBA label sits directly below the Game Library title in every view.
+        // GBA label and focused game title share the header row.
+        // The title follows the currently selected game in Grid, List and All Games.
         DrawTextBitmap(aGc, "GBA", 18 * sx, 46 * sy, fs + 1, KMuted);
+        if (aState.gameCount > 0 &&
+            aState.selectedGame >= 0 &&
+            aState.selectedGame < aState.gameCount)
+        {
+            TInt titleChars = aState.gameNames[aState.selectedGame]->Length();
+            if (titleChars > 25) titleChars = 25;
+            const TInt titleWidth = titleChars * 6 * fs;
+            TInt titleX = 137 - titleWidth / 2;
+            if (titleX < 52) titleX = 52;
+            DrawGameTitle(aGc, *aState.gameNames[aState.selectedGame],
+                          titleX * sx, 46 * sy, fs, KWhite, 25);
+        }
         if (aState.selectedView == 2)
             DrawTextBitmap(aGc, "ALL GAMES",
                            88 * sx, 79 * sy, fs + 1, KWhite);
