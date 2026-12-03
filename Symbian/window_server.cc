@@ -881,6 +881,31 @@ namespace
                              (i == aState.selectedGame - aState.gridScrollOffset) ? KCyan : KMuted);
         }
 
+        // Quick Menu is shown only in the original Grid view.
+        if (aState.selectedView == 0)
+        {
+            const TInt panelX = 46 * sx;
+            const TInt panelY = 178 * sy;
+            const TInt panelW = 228 * sx;
+            const TInt panelH = 39 * sy;
+            FillRoundRect(aGc, panelX, panelY, panelW, panelH, 9 * sc, 0x00202B3D);
+            FillRoundRect(aGc, panelX + 2 * sx, panelY + 2 * sy,
+                          panelW - 4 * sx, panelH - 4 * sy, 8 * sc, 0x00192335);
+            DrawTextBitmap(aGc, aState.language ? "MENU CEPAT" : "QUICK MENU", 142 * sx, 181 * sy, fs, KMuted);
+            const char* menuItems[4] = {aState.language ? "MUAT" : "LOAD", aState.language ? "KATEGORI" : "CATEGORY", "CHEAT", aState.language ? "PENGATURAN" : "SETTINGS"};
+            const TUint menuColors[4] = {0x006A493B, 0x003D3B66, 0x00452A69, 0x002B3658};
+            for (TInt i = 0; i < 4; ++i)
+            {
+                const TInt x = (58 + i * 53) * sx;
+                FillRoundRect(aGc, x, 190 * sy, 42 * sx, 18 * sy, 6 * sc,
+                              (!aState.settingsVisible && aState.focusArea == 2 &&
+                               aState.focusIndex == i) ? KCyan : 0x00313B54);
+                FillRoundRect(aGc, x + sx, 191 * sy, 40 * sx, 16 * sy, 5 * sc, menuColors[i]);
+                FillRect(aGc, x + 17 * sx, 194 * sy, 8 * sx, 7 * sy, KCyan);
+                DrawTextBitmap(aGc, menuItems[i], x + 2 * sx, 202 * sy, fs, KWhite);
+            }
+        }
+
          // Bottom actions.
         const TInt buttonY = 218 * sy;
         const TBool menuFocused = (!aState.settingsVisible && aState.focusArea == 3 && aState.focusIndex == 0);
@@ -1056,6 +1081,24 @@ namespace
             const TInt gameIndex = aState.allGamesScrollOffset + row * 4 + col;
             if (col >= 0 && col < 4 && gameIndex < aState.gameCount)
                 SetFocus(aState, 1, gameIndex);
+            return;
+        }
+        if (aState.selectedView == 0 && y >= 190 && y <= 210 && x >= 55 && x < 270)
+        {
+            const TInt index = (x - 55) / 53;
+            if (index >= 0 && index < 4)
+            {
+                SetFocus(aState, 2, index);
+                aState.selectedMenu = index;
+                aState.menuVisible = ETrue;
+                if (index == 3)
+                {
+                    aState.settingsVisible = ETrue;
+                    aState.waitingForKey = EFalse;
+                    aState.selectedBinding = 0;
+                    aState.selectedSettingPage = -1;
+                }
+            }
             return;
         }
         if (aState.selectedView == 0 && y >= 94 && y <= 164 &&
