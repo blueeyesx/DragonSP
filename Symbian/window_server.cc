@@ -122,6 +122,11 @@ namespace
         TInt gameCount;
         TInt gridScrollOffset;
         TInt allGamesScrollOffset;
+        TInt gridAnimationFromQ;
+        TInt gridAnimationToQ;
+        TInt gridAnimationOffsetQ;
+        TInt gridAnimationFrame;
+        TBool gridAnimationActive;
         TBool pointerTracking;
         TInt pointerStartX;
         TInt pointerStartY;
@@ -145,6 +150,11 @@ namespace
               gameCount(0),
               gridScrollOffset(0),
               allGamesScrollOffset(0),
+              gridAnimationFromQ(0),
+              gridAnimationToQ(0),
+              gridAnimationOffsetQ(0),
+              gridAnimationFrame(0),
+              gridAnimationActive(EFalse),
               pointerTracking(EFalse),
               pointerStartX(0),
               pointerStartY(0)
@@ -850,17 +860,23 @@ namespace
         }
         else
         {
-            // Grid is always 4x1; only its content window moves across the library.
+            // Grid carousel: interpolate the horizontal content offset for
+            // a short slide instead of replacing all four cards instantly.
             const TInt cardY = 96 * sy;
             const TInt cardW = 66 * sx;
             const TInt cardH = 64 * sy;
             const TInt gap = 8 * sx;
-            TInt visibleCount = aState.gameCount;
-            if (visibleCount > KVisibleGridGames) visibleCount = KVisibleGridGames;
-            for (TInt i = 0; i < visibleCount; ++i)
+            const TInt stride = cardW + gap;
+            const TInt visualOffsetQ = aState.gridAnimationActive ?
+                aState.gridAnimationOffsetQ : aState.gridScrollOffset * 100;
+            TInt firstGame = visualOffsetQ / 100;
+            if (firstGame < 0) firstGame = 0;
+            TInt visibleEnd = firstGame + KVisibleGridGames + 1;
+            if (visibleEnd > aState.gameCount) visibleEnd = aState.gameCount;
+            for (TInt gameIndex = firstGame; gameIndex < visibleEnd; ++gameIndex)
             {
-                const TInt gameIndex = aState.gridScrollOffset + i;
-                const TInt x = 10 * sx + i * (cardW + gap);
+                const TInt x = 10 * sx +
+                    ((gameIndex * 100 - visualOffsetQ) * stride) / 100;
                 const TBool selected = (!aState.settingsVisible &&
                     aState.focusArea == 1 && aState.selectedGame == gameIndex);
                 FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
@@ -1362,6 +1378,7 @@ namespace
                             TInt steps = (swipeDistance + 39 * sx) / (40 * sx);
                             if (steps < 1) steps = 1;
 
+                            const TInt oldGridOffset = state.gridScrollOffset;
                             const TInt lastGame =
                                 state.gameCount > 0 ? state.gameCount - 1 : 0;
                             if (dx < 0)
@@ -1382,6 +1399,14 @@ namespace
                                     state.selectedGame - KVisibleGridGames + 1;
 
                             state.focusIndex = state.selectedGame;
+                            if (state.gridScrollOffset != oldGridOffset)
+                            {
+                                state.gridAnimationFromQ = oldGridOffset * 100;
+                                state.gridAnimationToQ = state.gridScrollOffset * 100;
+                                state.gridAnimationOffsetQ = state.gridAnimationFromQ;
+                                state.gridAnimationFrame = 0;
+                                state.gridAnimationActive = ETrue;
+                            }
                         }
                         else
                         {
@@ -1434,6 +1459,27 @@ namespace
             }
 
             aSession.Flush();
+
+            if (state.gridAnimationActive)
+            {
+                ++state.gridAnimationFrame;
+                if (state.gridAnimationFrame >= 8)
+                {
+                    state.gridAnimationOffsetQ = state.gridAnimationToQ;
+                    state.gridAnimationActive = EFalse;
+                }
+                else
+                {
+                    const TInt frame = state.gridAnimationFrame;
+                    state.gridAnimationOffsetQ =
+                        state.gridAnimationFromQ +
+                        ((state.gridAnimationToQ - state.gridAnimationFromQ) *
+                         frame) / 8;
+                }
+                window.Invalidate();
+                aSession.Flush();
+                User::After(12000); // ~12 ms per frame, lightweight for ARMv6.
+            }
         }
 
         aSession.EventReadyCancel();
