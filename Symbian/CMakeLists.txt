@@ -13,6 +13,10 @@ symbian_add_executable(
     wallpaper_manager.cc
 )
 
+# The JPEG decoder uses Symbian leave-capable APIs (FileNewL/new(ELeave))
+# inside a TRAP boundary. Enable the SDK C++ leave runtime for this source.
+symbian_enable_native_leaves(DragonSP SOURCES window_server.cc)
+
 target_link_libraries(
     DragonSP
     PRIVATE
