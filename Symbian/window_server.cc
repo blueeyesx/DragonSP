@@ -609,6 +609,56 @@ namespace
             TSize(aRadius, aRadius));
     }
 
+    // Bright per-game RGB gradients. The first nine cards follow the
+    // requested sequence; later cards use additional vivid deterministic hues.
+    TUint CardGradientColor(TInt aGameIndex, TInt aBand)
+    {
+        static const TUint top[16] = {
+            0x00FF2525, 0x0025F05A, 0x002A68FF, 0x00933BFF,
+            0x00FF3FA8, 0x00FFE52B, 0x00FFC52E, 0x00E8EDF5,
+            0x00FF781F, 0x0000DFFF, 0x0000D6B8, 0x00A8F000,
+            0x00FF4D00, 0x004B7BFF, 0x00D92EFF, 0x00B7A0FF
+        };
+        static const TUint bottom[16] = {
+            0x00A90D18, 0x000A9B35, 0x000D2FA8, 0x004B168F,
+            0x00A81767, 0x00B88A08, 0x009B6410, 0x007D8798,
+            0x00B83B08, 0x000078A8, 0x00007870, 0x00517D00,
+            0x009B2600, 0x00213A9B, 0x008A1264, 0x00614AA8
+        };
+        const TInt palette = aGameIndex < 16 ? aGameIndex :
+            ((aGameIndex * 7 + aGameIndex / 3) % 16);
+        const TUint c1 = top[palette];
+        const TUint c2 = bottom[palette];
+        const TInt r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+        const TInt r2 = (c2 >> 16) & 255, g2 = (c2 >> 8) & 255, b2 = c2 & 255;
+        const TInt t = aBand < 0 ? 0 : (aBand > 10 ? 10 : aBand);
+        const TInt r = r1 + ((r2 - r1) * t) / 10;
+        const TInt g = g1 + ((g2 - g1) * t) / 10;
+        const TInt b = b1 + ((b2 - b1) * t) / 10;
+        return (TUint)((r << 16) | (g << 8) | b);
+    }
+
+    void FillCardGradient(CWindowGc& aGc, TInt aX, TInt aY,
+                          TInt aWidth, TInt aHeight, TInt aRadius,
+                          TInt aGameIndex)
+    {
+        if (aWidth <= 0 || aHeight <= 0) return;
+        FillRoundRect(aGc, aX, aY, aWidth, aHeight, aRadius,
+                      CardGradientColor(aGameIndex, 10));
+        // Draw horizontal RGB bands inside the rounded outer edge.
+        const TInt inset = aWidth > 8 ? 3 : 1;
+        const TInt innerHeight = aHeight - 2 * inset;
+        if (innerHeight <= 0) return;
+        for (TInt band = 0; band < 11; ++band)
+        {
+            const TInt y1 = aY + inset + (innerHeight * band) / 11;
+            const TInt y2 = aY + inset + (innerHeight * (band + 1)) / 11;
+            if (y2 > y1)
+                FillRect(aGc, aX + inset, y1, aWidth - 2 * inset,
+                         y2 - y1, CardGradientColor(aGameIndex, band));
+        }
+    }
+
     // Font bitmap sederhana agar UI tidak bergantung
     // pada resource font Avkon.
 
@@ -1332,7 +1382,6 @@ void DrawCard(
 
         // The List selector switches the library to compact vertical rows:
         // a small cover at left and the game title at right.
-        const TUint coverColors[4] = {0x00B64B25, 0x003B9B73, 0x00204B91, 0x002A285F};
         if (aState.selectedView == 1)
         {
             const TInt listStart = aState.listScrollOffset;
@@ -1349,15 +1398,15 @@ void DrawCard(
                 // A stronger two-layer focus frame makes the selected row easier to see.
                 FillRoundRect(aGc, 7 * sx, y - sy, 306 * sx, 28 * sy,
                               6 * sc, selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, 9 * sx, y, 302 * sx, 26 * sy,
-                              5 * sc, selected ? 0x00243D60 : 0x001B2D49);
+                FillCardGradient(aGc, 9 * sx, y, 302 * sx, 26 * sy,
+                                 5 * sc, gameIndex);
 
                 // Larger square artwork remains on the left of each List row.
                 const TInt iconSize = 22 * sc;
                 const TInt iconX = 17 * sx;
                 const TInt iconY = y + (26 * sy - iconSize) / 2;
-                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
-                              4 * sc, coverColors[gameIndex % 4]);
+                FillCardGradient(aGc, iconX, iconY, iconSize, iconSize,
+                                 4 * sc, gameIndex);
                 const TBool hasListCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     iconX, iconY, iconSize, iconSize, 4 * sc);
@@ -1399,8 +1448,8 @@ void DrawCard(
                 FillRoundRect(aGc, x - 2 * sx, y - 2 * sy,
                               cardSize + 4 * sx, cardSize + 4 * sy, 8 * sc,
                               selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, x, y, cardSize, cardSize, 7 * sc,
-                              coverColors[gameIndex % 4]);
+                FillCardGradient(aGc, x, y, cardSize, cardSize, 7 * sc,
+                                 gameIndex);
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, y, cardSize, cardSize, 7 * sc);
@@ -1443,8 +1492,8 @@ void DrawCard(
                 FillRoundRect(aGc, x - 2 * sx, cardY - 2 * sy,
                               cardW + 4 * sx, cardH + 4 * sy, 9 * sc,
                               selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc,
-                              coverColors[gameIndex % 4]);
+                FillCardGradient(aGc, x, cardY, cardW, cardH, 8 * sc,
+                                 gameIndex);
                 // Real cover fills the card up to the focus frame.
                 // Show the placeholder and small title only when no cover exists.
                 // The bitmap mask makes the cover corners truly transparent.
