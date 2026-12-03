@@ -743,16 +743,32 @@ namespace
     // The offset is measured in pixels, not characters.
     void DrawMarqueeGameTitle(CWindowGc& aGc, const TDesC& aName,
                               TInt aX, TInt aY, TInt aScale,
-                              TUint aColor, TInt aVisibleChars,
+                              TUint aColor, TInt aLaneWidth,
                               TInt aOffset)
     {
         const TInt length = aName.Length();
         const TInt cycleLength = length + 3;
         const TInt charWidth = 6 * aScale;
-        const TInt laneRight = aX + aVisibleChars * charWidth;
+        const TInt laneRight = aX + aLaneWidth;
         const TInt cycleWidth = cycleLength * charWidth;
         if (length <= 0 || cycleWidth <= 0)
             return;
+
+        // Keep short titles stationary instead of repeating them.
+        if (length * charWidth <= aLaneWidth)
+        {
+            char label[128];
+            TInt count = length < 120 ? length : 120;
+            for (TInt i = 0; i < count; ++i)
+            {
+                TChar ch(aName[i]);
+                const TUint code = ch.GetUpperCase();
+                label[i] = (code >= 32 && code <= 126) ? (char)code : ' ';
+            }
+            label[count] = 0;
+            DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
+            return;
+        }
 
         aGc.SetPenStyle(CGraphicsContext::ENullPen);
         aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
@@ -955,11 +971,12 @@ namespace
             // Match the GAME LIBRARY heading font. The title occupies a
             // fixed lane between GBA and the view-mode shortcut.
             const TInt titleScale = fs + 1;
-            const TInt visibleChars = 14;
+            // Use the full header lane: after GBA and ending just before VIEW.
+            const TInt titleLaneWidth = 174 * sx;
             DrawMarqueeGameTitle(aGc,
                 *aState.gameNames[aState.selectedGame],
-                52 * sx, 46 * sy, titleScale, KWhite,
-                visibleChars, aState.titleMarqueeOffset);
+                58 * sx, 46 * sy, titleScale, KWhite,
+                titleLaneWidth, aState.titleMarqueeOffset);
         }
         if (aState.selectedView == 2)
             DrawTextBitmap(aGc, "ALL GAMES",
