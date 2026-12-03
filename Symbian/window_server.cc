@@ -297,6 +297,23 @@ namespace
             return;
         }
 
+        // Quick Menu is a fixed four-item horizontal row. Handle its
+        // left/right movement explicitly so it does not depend on the
+        // general nearest-node navigation graph.
+        if (aState.focusArea == 2 &&
+            (aDirection == EDragonSPKeyLeft ||
+             aDirection == EDragonSPKeyRight))
+        {
+            if (aDirection == EDragonSPKeyLeft && aState.focusIndex > 0)
+                --aState.focusIndex;
+            else if (aDirection == EDragonSPKeyRight &&
+                     aState.focusIndex < 3)
+                ++aState.focusIndex;
+            aState.selectedMenu = aState.focusIndex;
+            aState.menuVisible = ETrue;
+            return;
+        }
+
         // All Games view: four columns by two rows, moving by one cell horizontally
         // and by one complete row vertically. The viewport advances in 8-game pages.
         if (aState.focusArea == 1 && aState.selectedView == 2)
