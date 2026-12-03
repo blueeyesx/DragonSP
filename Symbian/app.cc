@@ -1,31 +1,10 @@
-#include <memory>
-#include <thread>
-
 #include "window_server.h"
-
-namespace
-{
-    struct TDragonSPRunState
-    {
-        int exitCode;
-        TDragonSPRunState() : exitCode(0) {}
-    };
-}
 
 int main()
 {
-    // Window Server session and event requests belong to this worker thread.
-    const std::shared_ptr<TDragonSPRunState> run(
-        new TDragonSPRunState()
-    );
-
-    std::thread eventThread(
-        [run]()
-        {
-            run->exitCode = GuiWindowServerMain();
-        }
-    );
-
-    eventThread.join();
-    return run->exitCode;
+    // Run the Window Server event loop on the process' primary thread.
+    // The Symbian leave runtime is initialized for this thread; creating a
+    // std::thread here can leave the GUI thread without its per-thread
+    // leave/TRAP state on legacy Symbian devices.
+    return GuiWindowServerMain();
 }
