@@ -1268,11 +1268,18 @@ void DrawCard(
                 const TInt iconY = y + (17 * sy - iconSize) / 2;
                 FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
                               3 * sc, coverColors[gameIndex % 4]);
-                FillRect(aGc, iconX + 5 * sc, iconY + 3 * sc,
-                         5 * sc, 9 * sc,
-                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, iconX + 2 * sc, iconY + 6 * sc,
-                         11 * sc, 2 * sc, KWhite);
+                // Use the same real rounded/transparency-masked cover in List.
+                const TBool hasListCover = DrawGridGameCover(
+                    aGc, *aState.gameNames[gameIndex],
+                    iconX, iconY, iconSize, iconSize, 3 * sc);
+                if (!hasListCover)
+                {
+                    FillRect(aGc, iconX + 5 * sc, iconY + 3 * sc,
+                             5 * sc, 9 * sc,
+                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                    FillRect(aGc, iconX + 2 * sc, iconY + 6 * sc,
+                             11 * sc, 2 * sc, KWhite);
+                }
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], 46 * sx,
                               y + 6 * sy, fs, selected ? KWhite : KMuted, 30);
             }
@@ -1309,11 +1316,18 @@ void DrawCard(
                 const TInt iconY = y + 4 * sy;
                 FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
                               5 * sc, 0x0010182C);
-                FillRect(aGc, iconX + 9 * sc, iconY + 4 * sc,
-                         12 * sc, 22 * sc,
-                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, iconX + 3 * sc, iconY + 13 * sc,
-                         24 * sc, 4 * sc, KWhite);
+                // Use the same real rounded/transparency-masked cover in All Games.
+                const TBool hasAllGamesCover = DrawGridGameCover(
+                    aGc, *aState.gameNames[gameIndex],
+                    iconX, iconY, iconSize, iconSize, 5 * sc);
+                if (!hasAllGamesCover)
+                {
+                    FillRect(aGc, iconX + 9 * sc, iconY + 4 * sc,
+                             12 * sc, 22 * sc,
+                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                    FillRect(aGc, iconX + 3 * sc, iconY + 13 * sc,
+                             24 * sc, 4 * sc, KWhite);
+                }
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                               x + 4 * sx, y + 39 * sy, fs,
                               KWhite, 9);
