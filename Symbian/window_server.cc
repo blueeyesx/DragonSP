@@ -1313,19 +1313,13 @@ void DrawCard(
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, y, cardSize, cardSize, 7 * sc);
-                // Show a compact game title over the bottom of real cover art.
-                // Tiles without a cover remain clean and do not get an inset icon.
+                // Match the small title position used on Grid cover cards.
+                // Draw it only when a real cover is available.
                 if (hasAllGamesCover)
                 {
-                    const TInt titleBandHeight = 10 * sc;
-                    FillRect(aGc, x + 1 * sx,
-                             y + cardSize - titleBandHeight,
-                             cardSize - 2 * sx, titleBandHeight,
-                             0x0010182C);
                     DrawGameTitle(aGc, *aState.gameNames[gameIndex],
-                                  x + 3 * sx,
-                                  y + cardSize - 8 * sc,
-                                  fs, KWhite, 9);
+                                  x + 5 * sx, y + 49 * sy, fs,
+                                  KWhite, 9);
                 }
             }
             if (aState.gameCount == 0)
