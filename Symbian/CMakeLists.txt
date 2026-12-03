@@ -19,5 +19,7 @@ target_link_libraries(
     Symbian::Stackless
     Symbian::WindowServer
     Symbian::Gdi
+    Symbian::Bitmap
+    Symbian::ImageConversion
     Symbian::FileServer
 )
