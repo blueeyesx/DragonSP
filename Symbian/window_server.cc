@@ -1356,8 +1356,32 @@ namespace
                             (dy < 0 ? -dy : dy) <= 45 * sy)
                         {
                             state.focusArea = 1;
-                            MoveGlobalFocus(state, dx < 0 ?
-                                EDragonSPKeyRight : EDragonSPKeyLeft);
+                            const TInt swipeDistance = dx < 0 ? -dx : dx;
+                            // Each ~40 logical pixels advances one game;
+                            // longer swipes skip multiple entries at once.
+                            TInt steps = (swipeDistance + 39 * sx) / (40 * sx);
+                            if (steps < 1) steps = 1;
+
+                            const TInt lastGame =
+                                state.gameCount > 0 ? state.gameCount - 1 : 0;
+                            if (dx < 0)
+                                state.selectedGame += steps;
+                            else
+                                state.selectedGame -= steps;
+
+                            if (state.selectedGame < 0)
+                                state.selectedGame = 0;
+                            if (state.selectedGame > lastGame)
+                                state.selectedGame = lastGame;
+
+                            if (state.selectedGame < state.gridScrollOffset)
+                                state.gridScrollOffset = state.selectedGame;
+                            if (state.selectedGame >=
+                                state.gridScrollOffset + KVisibleGridGames)
+                                state.gridScrollOffset =
+                                    state.selectedGame - KVisibleGridGames + 1;
+
+                            state.focusIndex = state.selectedGame;
                         }
                         else
                         {
