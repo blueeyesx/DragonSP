@@ -1322,16 +1322,19 @@ void DrawCard(
                               coverColors[gameIndex % 4]);
                 // Real cover fills the card up to the focus frame.
                 // Show the placeholder and small title only when no cover exists.
-                const TUint cardBackground = coverColors[gameIndex % 4];
+                // The cover's rounded corners reveal the frame drawn
+                // underneath, rather than the colored placeholder fill.
+                const TUint cornerRevealColor = selected
+                    ? KCyan : 0x00202B3D;
                 const TBool hasCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, cardY, cardW, cardH);
                 if (hasCover)
                 {
-                    // Match the 8*sc corner radius of the inner card while
-                    // leaving the outer 9*sc focus frame unchanged.
+                    // Match the inner card radius. Painting with the exact
+                    // underlay color makes the corners appear transparent.
                     MaskRoundedCoverCorners(aGc, x, cardY, cardW, cardH,
-                                            8 * sc, cardBackground);
+                                            8 * sc, cornerRevealColor);
                 }
                 if (!hasCover)
                 {
