@@ -1292,14 +1292,8 @@ void DrawCard(
                 const TBool hasListCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     iconX, iconY, iconSize, iconSize, 4 * sc);
-                if (!hasListCover)
-                {
-                    FillRect(aGc, iconX + 7 * sc, iconY + 4 * sc,
-                             6 * sc, 12 * sc,
-                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                    FillRect(aGc, iconX + 3 * sc, iconY + 9 * sc,
-                             14 * sc, 2 * sc, KWhite);
-                }
+                // Without a cover, keep the original solid color tile plain.
+                // A real cover is drawn above only when its BMP file exists.
                 // Slightly larger text, aligned vertically with the cover.
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], 45 * sx,
                               y + 2 * sy, fs + 2,
