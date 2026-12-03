@@ -1242,9 +1242,8 @@ void DrawCard(
                 titleLaneWidth, aState.titleMarqueeOffset,
                 aState.titleRgbEnabled);
         }
-        if (aState.selectedView == 2)
-            DrawTextBitmap(aGc, "ALL GAMES",
-                           88 * sx, 79 * sy, fs + 1, KWhite);
+        // All Games has no separate heading so the square cover tiles
+        // can use the full library area below the shared header.
 
         // The List selector switches the library to compact vertical rows:
         // a small cover at left and the game title at right.
@@ -1288,49 +1287,45 @@ void DrawCard(
         }
         else if (aState.selectedView == 2)
         {
-            // All Games: fixed 4x2 icon grid. Scroll vertically in pages of eight.
+            // All Games: four columns of square 1:1 cover tiles.
+            // The cover fills the tile; no small game-title caption is drawn.
             const TInt start = aState.allGamesScrollOffset;
             TInt visibleCount = aState.gameCount - start;
             if (visibleCount > KVisibleAllGames) visibleCount = KVisibleAllGames;
-            const TInt cardW = 66 * sx;
-            const TInt cardH = 52 * sy;
-            const TInt gapX = 8 * sx;
-            const TInt rowY[2] = {94 * sy, 151 * sy};
+            const TInt cardSize = 60 * sc;
+            const TInt gapX = 14 * sx;
+            const TInt rowY[2] = {79 * sy, 147 * sy};
             for (TInt i = 0; i < visibleCount; ++i)
             {
                 const TInt gameIndex = start + i;
                 const TInt col = i % 4;
                 const TInt row = i / 4;
-                const TInt x = 10 * sx + col * (cardW + gapX);
+                const TInt x = 10 * sx + col * (cardSize + gapX);
                 const TInt y = rowY[row];
                 const TBool selected = (!aState.settingsVisible &&
                     aState.focusArea == 1 && aState.selectedGame == gameIndex);
+                // Focus frame and cover are both square (1:1).
                 FillRoundRect(aGc, x - 2 * sx, y - 2 * sy,
-                              cardW + 4 * sx, cardH + 4 * sy, 8 * sc,
+                              cardSize + 4 * sx, cardSize + 4 * sy, 8 * sc,
                               selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, x, y, cardW, cardH, 7 * sc,
+                FillRoundRect(aGc, x, y, cardSize, cardSize, 7 * sc,
                               coverColors[gameIndex % 4]);
-                // Square 1:1 artwork area, centered inside the game tile.
-                const TInt iconSize = 30 * sc;
-                const TInt iconX = x + (cardW - iconSize) / 2;
-                const TInt iconY = y + 4 * sy;
-                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
-                              5 * sc, 0x0010182C);
-                // Use the same real rounded/transparency-masked cover in All Games.
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
-                    iconX, iconY, iconSize, iconSize, 5 * sc);
+                    x, y, cardSize, cardSize, 7 * sc);
                 if (!hasAllGamesCover)
                 {
-                    FillRect(aGc, iconX + 9 * sc, iconY + 4 * sc,
-                             12 * sc, 22 * sc,
+                    const TInt iconSize = 38 * sc;
+                    const TInt iconX = x + (cardSize - iconSize) / 2;
+                    const TInt iconY = y + (cardSize - iconSize) / 2;
+                    FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
+                                  5 * sc, 0x0010182C);
+                    FillRect(aGc, iconX + 12 * sc, iconY + 7 * sy,
+                             14 * sc, 24 * sy,
                              (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                    FillRect(aGc, iconX + 3 * sc, iconY + 13 * sc,
-                             24 * sc, 4 * sc, KWhite);
+                    FillRect(aGc, iconX + 4 * sc, iconY + 17 * sy,
+                             30 * sc, 5 * sy, 0x00FFFFFF);
                 }
-                DrawGameTitle(aGc, *aState.gameNames[gameIndex],
-                              x + 4 * sx, y + 39 * sy, fs,
-                              KWhite, 9);
             }
             if (aState.gameCount == 0)
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 125 * sy, fs, KMuted);
