@@ -1313,7 +1313,20 @@ void DrawCard(
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, y, cardSize, cardSize, 7 * sc);
-                // Keep All Games tiles clean when no external cover exists.
+                // Show a compact game title over the bottom of real cover art.
+                // Tiles without a cover remain clean and do not get an inset icon.
+                if (hasAllGamesCover)
+                {
+                    const TInt titleBandHeight = 10 * sc;
+                    FillRect(aGc, x + 1 * sx,
+                             y + cardSize - titleBandHeight,
+                             cardSize - 2 * sx, titleBandHeight,
+                             0x0010182C);
+                    DrawGameTitle(aGc, *aState.gameNames[gameIndex],
+                                  x + 3 * sx,
+                                  y + cardSize - 8 * sc,
+                                  fs, KWhite, 9);
+                }
             }
             if (aState.gameCount == 0)
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 125 * sy, fs, KMuted);
