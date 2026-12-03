@@ -1154,6 +1154,15 @@ namespace
                                (aState.selectedSettingPage == 0 && aState.selectedSettingOption == 2)) ? KCyan : KPanel);
                 DrawTextBitmap(aGc, aState.language ? "KEMBALI" : "BACK", 22 * sx, 186 * sy, fs, KWhite);
             }
+
+            // Persistent Settings navigation: Home on the left, Back on the right.
+            FillRoundRect(aGc, 8 * sx, 218 * sy, 72 * sx, 17 * sy,
+                          8 * sc, 0x002B70C5);
+            FillRoundRect(aGc, (aWidth / sx - 80) * sx, 218 * sy,
+                          72 * sx, 17 * sy, 8 * sc, 0x002B70C5);
+            DrawTextBitmap(aGc, "HOME", 27 * sx, 224 * sy, fs, KWhite);
+            DrawTextBitmap(aGc, aState.language ? "KEMBALI" : "BACK",
+                           (aWidth / sx - 66) * sx, 224 * sy, fs, KWhite);
         }
 
         if (aState.exitDialog)
@@ -1261,6 +1270,41 @@ namespace
             }
             else if (x < 36 || x >= 284 || y < 40 || y >= 224)
                 aState.menuVisible = EFalse;
+            return;
+        }
+
+        if (aState.settingsVisible && y >= 218 && y <= 240)
+        {
+            if (x < 85)
+            {
+                // Home always closes Settings and returns to the library home screen.
+                aState.settingsVisible = EFalse;
+                aState.menuVisible = EFalse;
+                aState.menuInfoVisible = EFalse;
+                aState.waitingForKey = EFalse;
+                aState.selectedSettingPage = -1;
+                aState.focusArea = 1;
+                aState.focusIndex = aState.selectedGame;
+                aState.pointerTracking = EFalse;
+            }
+            else if (x >= 240)
+            {
+                // Back leaves the current settings page, or Settings itself.
+                if (aState.selectedSettingPage >= 0)
+                {
+                    aState.selectedSettingPage = -1;
+                    aState.selectedSettingOption = 0;
+                    aState.waitingForKey = EFalse;
+                }
+                else
+                {
+                    aState.settingsVisible = EFalse;
+                    aState.menuVisible = EFalse;
+                    aState.focusArea = 1;
+                    aState.focusIndex = aState.selectedGame;
+                    aState.pointerTracking = EFalse;
+                }
+            }
             return;
         }
 
