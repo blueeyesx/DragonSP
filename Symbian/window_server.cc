@@ -899,31 +899,32 @@ namespace
         if (bitmapSession.Connect() != KErrNone)
             return EFalse;
 
-        TFileName coverPath;
-        coverPath.Copy(_L("E:\\DragonSP\\Covers\\"));
-        coverPath.Append(aRomName.Left(baseLength));
-        coverPath.Append(_L(".bmp"));
-
-        CFbsBitmap bitmap;
-        TInt err = bitmap.Load(coverPath);
-        if (err != KErrNone)
+        TBool drawn = EFalse;
         {
-            coverPath.Copy(_L("C:\\DragonSP\\Covers\\"));
+            TFileName coverPath;
+            coverPath.Copy(_L("E:\\DragonSP\\Covers\\"));
             coverPath.Append(aRomName.Left(baseLength));
             coverPath.Append(_L(".bmp"));
-            err = bitmap.Load(coverPath);
-        }
 
-        if (err == KErrNone)
-        {
-            aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
-                           bitmap);
-            bitmapSession.Disconnect();
-            return ETrue;
-        }
+            CFbsBitmap bitmap;
+            TInt err = bitmap.Load(coverPath);
+            if (err != KErrNone)
+            {
+                coverPath.Copy(_L("C:\\DragonSP\\Covers\\"));
+                coverPath.Append(aRomName.Left(baseLength));
+                coverPath.Append(_L(".bmp"));
+                err = bitmap.Load(coverPath);
+            }
 
+            if (err == KErrNone)
+            {
+                aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
+                               bitmap);
+                drawn = ETrue;
+            }
+        }
         bitmapSession.Disconnect();
-        return EFalse;
+        return drawn;
     }
 
 void DrawCard(
