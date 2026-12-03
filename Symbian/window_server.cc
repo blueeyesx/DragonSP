@@ -1109,6 +1109,68 @@ namespace
         return drawn;
     }
 
+
+    // Draw a compact Game Boy Advance handheld as the no-cover artwork.
+    // The colored card underneath is intentionally left untouched.
+    void DrawGbaConsoleIcon(CWindowGc& aGc, TInt aX, TInt aY,
+                            TInt aWidth, TInt aHeight)
+    {
+        if (aWidth < 8 || aHeight < 8)
+            return;
+
+        const TInt bodyW = aWidth * 82 / 100;
+        const TInt bodyH = aHeight * 48 / 100;
+        const TInt bodyX = aX + (aWidth - bodyW) / 2;
+        const TInt bodyY = aY + (aHeight - bodyH) / 2;
+        const TInt radius = bodyH / 4 > 0 ? bodyH / 4 : 1;
+
+        FillRoundRect(aGc, bodyX, bodyY, bodyW, bodyH,
+                      radius, 0x00D8D2E3);
+        FillRoundRect(aGc, bodyX + 1, bodyY + 1,
+                      bodyW - 2, bodyH - 2, radius, 0x00877F9B);
+        FillRoundRect(aGc, bodyX + 2, bodyY + 2,
+                      bodyW - 4, bodyH - 4, radius, 0x00D8D2E3);
+
+        const TInt screenW = bodyW * 34 / 100;
+        const TInt screenH = bodyH * 62 / 100;
+        const TInt screenX = bodyX + bodyW * 33 / 100;
+        const TInt screenY = bodyY + (bodyH - screenH) / 2;
+        FillRoundRect(aGc, screenX - 1, screenY - 1,
+                      screenW + 2, screenH + 2, 1, 0x004C465D);
+        FillRect(aGc, screenX, screenY, screenW, screenH, 0x0010182C);
+        if (screenW > 3 && screenH > 3)
+            FillRect(aGc, screenX + 1, screenY + 1,
+                     screenW - 2, screenH - 2, 0x003B9B73);
+
+        const TInt cx = bodyX + bodyW * 16 / 100;
+        const TInt cy = bodyY + bodyH / 2;
+        const TInt arm = bodyH / 5 > 1 ? bodyH / 5 : 2;
+        const TInt thick = bodyH / 5 > 1 ? bodyH / 5 : 2;
+        FillRect(aGc, cx - thick / 2, cy - arm,
+                 thick, arm * 2, 0x003B3548);
+        FillRect(aGc, cx - arm, cy - thick / 2,
+                 arm * 2, thick, 0x003B3548);
+
+        const TInt buttonR = bodyH / 7 > 1 ? bodyH / 7 : 1;
+        const TInt bx = bodyX + bodyW * 78 / 100;
+        const TInt by = bodyY + bodyH / 2;
+        FillRoundRect(aGc, bx - buttonR, by - buttonR,
+                      buttonR * 2 + 1, buttonR * 2 + 1,
+                      buttonR, 0x00C83F54);
+        FillRoundRect(aGc, bx - buttonR * 3, by - buttonR / 2,
+                      buttonR * 2 + 1, buttonR * 2 + 1,
+                      buttonR, 0x00D7A52B);
+
+        const TInt keyW = bodyW / 10 > 1 ? bodyW / 10 : 2;
+        const TInt keyH = bodyH / 8 > 1 ? bodyH / 8 : 1;
+        FillRoundRect(aGc, bodyX + bodyW * 47 / 100,
+                      bodyY + bodyH * 78 / 100,
+                      keyW, keyH, 1, 0x00635D70);
+        FillRoundRect(aGc, bodyX + bodyW * 58 / 100,
+                      bodyY + bodyH * 78 / 100,
+                      keyW, keyH, 1, 0x00635D70);
+    }
+
 void DrawCard(
         CWindowGc& aGc,
         TInt aX,
@@ -1292,7 +1354,12 @@ void DrawCard(
                 const TBool hasListCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     iconX, iconY, iconSize, iconSize, 4 * sc);
-                // Without a cover, keep the original solid color tile plain.
+#if defined(DRAGONSP_GBA_CARD_ICON)
+                if (!hasListCover)
+                    DrawGbaConsoleIcon(aGc, iconX, iconY, iconSize, iconSize);
+#else
+                (void)hasListCover;
+#endif
                 // A real cover is drawn above only when its BMP file exists.
                 // Slightly larger text, aligned vertically with the cover.
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], 45 * sx,
@@ -1334,6 +1401,9 @@ void DrawCard(
                 // When a cover exists, keep the cover card free of title text.
                 if (!hasAllGamesCover)
                 {
+#if defined(DRAGONSP_GBA_CARD_ICON)
+                    DrawGbaConsoleIcon(aGc, x, y, cardSize, cardSize);
+#endif
                     DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                                   x + 5 * sx, y + 49 * sy, fs,
                                   KWhite, 9);
@@ -1376,8 +1446,10 @@ void DrawCard(
                     x, cardY, cardW, cardH, 8 * sc);
 if (!hasCover)
                 {
-                    // Keep the main Grid tile clean when no external cover exists.
-                    // Retain the game title; the List view remains untouched.
+#if defined(DRAGONSP_GBA_CARD_ICON)
+                    DrawGbaConsoleIcon(aGc, x, cardY, cardW, cardH);
+#endif
+                    // Retain the game title below the console illustration.
                     DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                                   x + 5 * sx, cardY + 49 * sy, fs,
                                   KWhite, 9);

@@ -70,10 +70,41 @@ jobs:
             --output Symbian/.symbian/package
           symbian inspect --format sis Symbian/.symbian/package/DragonSP.sis
 
-      - name: Upload Nokia E6 installation package
+      - name: Preserve plain-card SIS filename
+        run: cp Symbian/.symbian/package/DragonSP.sis Symbian/.symbian/package/DragonSP-Plain.sis
+
+      - name: Upload plain-card Nokia E6 SIS
         uses: actions/upload-artifact@v4
         with:
-          name: DragonSP-Nokia-E6-ARMv6-SIS
-          path: Symbian/.symbian/package/DragonSP.sis
+          name: DragonSP-Plain-Nokia-E6-ARMv6-SIS
+          path: Symbian/.symbian/package/DragonSP-Plain.sis
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare GBA-console variant project
+        run: |
+          cp -a Symbian SymbianGBA
+          sed -i 's/DragonSP/DragonSPGBA/g; s/0xe000d5a1/0xe000d5a3/; s/0xe000d5a2/0xe000d5a4/' SymbianGBA/symbian.toml
+          sed -i 's/DragonSP/DragonSPGBA/g' SymbianGBA/CMakeLists.txt
+          printf '\ntarget_compile_definitions(DragonSPGBA PRIVATE DRAGONSP_GBA_CARD_ICON=1)\n' >> SymbianGBA/CMakeLists.txt
+
+      - name: Build DragonSP GBA-console E32 executable
+        run: symbian build --project SymbianGBA --output SymbianGBA/.symbian/build
+
+      - name: Inspect GBA-console E32 executable
+        run: symbian inspect --format e32 SymbianGBA/.symbian/build/DragonSPGBA.exe
+
+      - name: Package DragonSP GBA-console SIS
+        run: |
+          symbian package --project SymbianGBA \
+            --artifact SymbianGBA/.symbian/build/DragonSPGBA.exe \
+            --output SymbianGBA/.symbian/package
+          symbian inspect --format sis SymbianGBA/.symbian/package/DragonSPGBA.sis
+
+      - name: Upload GBA-console Nokia E6 SIS
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonSP-GBA-Nokia-E6-ARMv6-SIS
+          path: SymbianGBA/.symbian/package/DragonSPGBA.sis
           if-no-files-found: error
           retention-days: 14
