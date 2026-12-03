@@ -919,7 +919,7 @@ namespace
             if (err == KErrNone)
             {
                 aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
-                               bitmap);
+                               &bitmap);
                 drawn = ETrue;
             }
         }
