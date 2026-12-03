@@ -197,6 +197,9 @@ namespace
         TInt gridAnimationOffsetQ;
         TInt gridAnimationFrame;
         TBool gridAnimationActive;
+        TInt titleMarqueeGame;
+        TInt titleMarqueeOffset;
+        TInt titleMarqueeFrame;
         TBool pointerTracking;
         TInt pointerStartX;
         TInt pointerStartY;
@@ -228,6 +231,9 @@ namespace
               gridAnimationOffsetQ(0),
               gridAnimationFrame(0),
               gridAnimationActive(EFalse),
+              titleMarqueeGame(-1),
+              titleMarqueeOffset(0),
+              titleMarqueeFrame(0),
               pointerTracking(EFalse),
               pointerStartX(0),
               pointerStartY(0)
@@ -733,6 +739,33 @@ namespace
         }
     }
 
+    // Draw a fixed-width title window. Long names advance automatically
+    // one character at a time, with a short blank gap before repeating.
+    void DrawMarqueeGameTitle(CWindowGc& aGc, const TDesC& aName,
+                              TInt aX, TInt aY, TInt aScale,
+                              TUint aColor, TInt aVisibleChars,
+                              TInt aOffset)
+    {
+        char label[20];
+        const TInt length = aName.Length();
+        const TInt cycleLength = length + 3;
+        for (TInt i = 0; i < aVisibleChars && i < 18; ++i)
+        {
+            TInt source = (aOffset + i) % cycleLength;
+            if (source >= length)
+                label[i] = ' ';
+            else
+            {
+                TChar ch(aName[source]);
+                const TUint code = ch.GetUpperCase();
+                label[i] = (code >= 32 && code <= 126) ? (char)code : ' ';
+            }
+        }
+        const TInt count = aVisibleChars < 18 ? aVisibleChars : 18;
+        label[count] = 0;
+        DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
+    }
+
     void DrawGameTitle(CWindowGc& aGc, const TDesC& aName,
                        TInt aX, TInt aY, TInt aScale, TUint aColor,
                        TInt aMaxChars)
@@ -888,13 +921,14 @@ namespace
             aState.selectedGame >= 0 &&
             aState.selectedGame < aState.gameCount)
         {
-            TInt titleChars = aState.gameNames[aState.selectedGame]->Length();
-            if (titleChars > 25) titleChars = 25;
-            const TInt titleWidth = titleChars * 6 * fs;
-            TInt titleX = 137 - titleWidth / 2;
-            if (titleX < 52) titleX = 52;
-            DrawGameTitle(aGc, *aState.gameNames[aState.selectedGame],
-                          titleX * sx, 46 * sy, fs, KWhite, 25);
+            // Match the GAME LIBRARY heading font. The title occupies a
+            // fixed lane between GBA and the view-mode shortcut.
+            const TInt titleScale = fs + 1;
+            const TInt visibleChars = 14;
+            DrawMarqueeGameTitle(aGc,
+                *aState.gameNames[aState.selectedGame],
+                52 * sx, 46 * sy, titleScale, KWhite,
+                visibleChars, aState.titleMarqueeOffset);
         }
         if (aState.selectedView == 2)
             DrawTextBitmap(aGc, "ALL GAMES",
@@ -1891,6 +1925,40 @@ namespace
             }
 
             aSession.Flush();
+
+            // Animate long focused game titles without a separate timer
+            // object, keeping the implementation small for Symbian ARMv6.
+            if (!state.settingsVisible && !state.menuVisible &&
+                state.gameCount > 0 && state.selectedGame >= 0 &&
+                state.selectedGame < state.gameCount)
+            {
+                const TInt focusedLength =
+                    state.gameNames[state.selectedGame]->Length();
+                if (state.titleMarqueeGame != state.selectedGame)
+                {
+                    state.titleMarqueeGame = state.selectedGame;
+                    state.titleMarqueeOffset = 0;
+                    state.titleMarqueeFrame = 0;
+                    window.Invalidate();
+                }
+                if (focusedLength > 14)
+                {
+                    ++state.titleMarqueeFrame;
+                    if (state.titleMarqueeFrame >= 24)
+                    {
+                        state.titleMarqueeFrame = 0;
+                        ++state.titleMarqueeOffset;
+                        if (state.titleMarqueeOffset >= focusedLength + 3)
+                            state.titleMarqueeOffset = 0;
+                        window.Invalidate();
+                    }
+                }
+                else if (state.titleMarqueeOffset != 0)
+                {
+                    state.titleMarqueeOffset = 0;
+                    window.Invalidate();
+                }
+            }
 
             if (state.gridAnimationActive)
             {
