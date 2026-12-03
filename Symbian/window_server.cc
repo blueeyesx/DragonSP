@@ -643,19 +643,39 @@ namespace
                           TInt aGameIndex)
     {
         if (aWidth <= 0 || aHeight <= 0) return;
-        FillRoundRect(aGc, aX, aY, aWidth, aHeight, aRadius,
-                      CardGradientColor(aGameIndex, 10));
-        // Draw horizontal RGB bands inside the rounded outer edge.
-        const TInt inset = aWidth > 8 ? 3 : 1;
-        const TInt innerHeight = aHeight - 2 * inset;
-        if (innerHeight <= 0) return;
-        for (TInt band = 0; band < 11; ++band)
+        if (aRadius < 1) aRadius = 1;
+        if (aRadius * 2 > aWidth) aRadius = aWidth / 2;
+        if (aRadius * 2 > aHeight) aRadius = aHeight / 2;
+
+        // Paint each scanline only inside the same rounded silhouette used
+        // by the transparent cover mask. This prevents square RGB bands
+        // from overwriting the card's rounded corners.
+        for (TInt row = 0; row < aHeight; ++row)
         {
-            const TInt y1 = aY + inset + (innerHeight * band) / 11;
-            const TInt y2 = aY + inset + (innerHeight * (band + 1)) / 11;
-            if (y2 > y1)
-                FillRect(aGc, aX + inset, y1, aWidth - 2 * inset,
-                         y2 - y1, CardGradientColor(aGameIndex, band));
+            TInt inset = 0;
+            TInt edgeDistance = 0;
+            if (row < aRadius)
+                edgeDistance = aRadius - row - 1;
+            else if (row >= aHeight - aRadius)
+                edgeDistance = row - (aHeight - aRadius);
+
+            if (edgeDistance > 0)
+            {
+                while (inset < aRadius)
+                {
+                    const TInt dx = aRadius - inset - 1;
+                    if (dx * dx + edgeDistance * edgeDistance <=
+                        aRadius * aRadius)
+                        break;
+                    ++inset;
+                }
+            }
+
+            const TInt lineWidth = aWidth - 2 * inset;
+            if (lineWidth <= 0) continue;
+            const TInt band = (row * 11) / aHeight;
+            FillRect(aGc, aX + inset, aY + row, lineWidth, 1,
+                     CardGradientColor(aGameIndex, band));
         }
     }
 
