@@ -1442,20 +1442,34 @@ namespace
                         else if (!state.settingsVisible && !state.exitDialog &&
                                  state.gameCount > 0 && state.selectedView == 2 &&
                                  startY >= 88 && startY <= 210 &&
-                                 absDx >= 24 * sx &&
-                                 absDx * 10 >= absDy * 6)
+                                 ((absDx >= 24 * sx && absDx * 10 >= absDy * 6) ||
+                                  (absDy >= 20 * sy && absDy * 10 >= absDx * 6)))
                         {
-                            // All Games is a 4x2 grid. Each horizontal swipe
-                            // moves the selected tile; the viewport follows in
-                            // pages of eight without disturbing the 4x2 layout.
+                            // All Games is a 4x2 grid: horizontal gestures move
+                            // one tile at a time; vertical gestures move one row
+                            // (four games). Keep the selected tile in its 8-game page.
                             state.focusArea = 1;
-                            TInt steps = (absDx + 59 * sx) / (60 * sx);
-                            if (steps < 1) steps = 1;
                             const TInt lastGame = state.gameCount - 1;
-                            if (dx < 0)
-                                state.selectedGame += steps;
+                            if (absDx * 10 >= absDy * 6)
+                            {
+                                TInt steps = (absDx + 59 * sx) / (60 * sx);
+                                if (steps < 1) steps = 1;
+                                if (dx < 0)
+                                    state.selectedGame += steps;
+                                else
+                                    state.selectedGame -= steps;
+                            }
                             else
-                                state.selectedGame -= steps;
+                            {
+                                TInt rows = (absDy + 56 * sy) / (57 * sy);
+                                if (rows < 1) rows = 1;
+                                const TInt steps = rows * 4;
+                                if (dy < 0)
+                                    state.selectedGame += steps;
+                                else
+                                    state.selectedGame -= steps;
+                            }
+
                             if (state.selectedGame < 0)
                                 state.selectedGame = 0;
                             if (state.selectedGame > lastGame)
