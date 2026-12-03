@@ -970,7 +970,7 @@ namespace
         {
             // Match the GAME LIBRARY heading font. The title occupies a
             // fixed lane between GBA and the view-mode shortcut.
-            const TInt titleScale = fs + 1;
+            const TInt titleScale = fs + 2;
             // Use the full header lane: after GBA and ending just before VIEW.
             const TInt titleLaneWidth = 174 * sx;
             DrawMarqueeGameTitle(aGc,
@@ -1989,21 +1989,22 @@ namespace
                     state.titleMarqueeFrame = 0;
                     window.Invalidate();
                 }
-                if (focusedLength > 14)
+                const TInt marqueeSx =
+                    size.iWidth / 320 > 0 ? size.iWidth / 320 : 1;
+                const TInt marqueeSy =
+                    size.iHeight / 240 > 0 ? size.iHeight / 240 : 1;
+                const TInt marqueeScale =
+                    marqueeSx < marqueeSy ? marqueeSx : marqueeSy;
+                const TInt marqueeTextScale =
+                    (marqueeScale > 1 ? 2 : 1) + 2;
+                const TInt marqueeLaneWidth = 174 * marqueeSx;
+                if (focusedLength * 6 * marqueeTextScale > marqueeLaneWidth)
                 {
                     ++state.titleMarqueeFrame;
                     if (state.titleMarqueeFrame >= 4)
                     {
                         state.titleMarqueeFrame = 0;
                         ++state.titleMarqueeOffset;
-                        const TInt marqueeSx =
-                            size.iWidth / 320 > 0 ? size.iWidth / 320 : 1;
-                        const TInt marqueeSy =
-                            size.iHeight / 240 > 0 ? size.iHeight / 240 : 1;
-                        const TInt marqueeScale =
-                            marqueeSx < marqueeSy ? marqueeSx : marqueeSy;
-                        const TInt marqueeTextScale =
-                            (marqueeScale > 1 ? 2 : 1) + 1;
                         if (state.titleMarqueeOffset >=
                             (focusedLength + 3) * 6 * marqueeTextScale)
                             state.titleMarqueeOffset = 0;
