@@ -199,6 +199,21 @@ namespace
         fs.Close();
     }
 
+    // Create the cover directory on the same preferred storage drive.
+    // If mass storage (E:) is unavailable, fall back to internal storage (C:).
+    void EnsureCoverFolder()
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone)
+            return;
+
+        TInt err = fs.MkDirAll(_L("E:\\DragonSP\\Covers\\"));
+        if (err != KErrNone)
+            fs.MkDirAll(_L("C:\\DragonSP\\Covers\\"));
+
+        fs.Close();
+    }
+
     struct TDragonSPState;
     void ScanDragonSPGames(TDragonSPState& aState);
 
@@ -286,6 +301,7 @@ namespace
             LoadView(selectedView);
             LoadQuickMenu(quickMenuEnabled);
             LoadTitleRgb(titleRgbEnabled);
+            EnsureCoverFolder();
             ScanDragonSPGames(*this);
         }
 
