@@ -990,7 +990,8 @@ namespace
         // Header and brand.
         FillRect(aGc, 0, 0, aWidth, 38 * sy, 0x0010182C);
         FillRect(aGc, 0, 37 * sy, aWidth, 1 * sy, 0x003B526E);
-        DrawTextBitmap(aGc, "DRAGONSP", 143 * sx, 8 * sy, fs, KMuted);
+        // Larger centered brand text, while keeping clear space above GAME LIBRARY.
+        DrawTextBitmap(aGc, "DRAGONSP", 119 * sx, 5 * sy, fs + 1, KMuted);
         DrawTextBitmap(aGc, aState.language ? "PUSTAKA GAME" : "GAME LIBRARY", 18 * sx, 27 * sy, fs + 1, KWhite);
 
         // One compact shortcut cycles Grid -> List -> All Games.
