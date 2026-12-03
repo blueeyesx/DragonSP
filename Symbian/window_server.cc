@@ -739,60 +739,60 @@ namespace
         }
     }
 
-    // Draw a smoothly scrolling title inside a fixed header lane.
-    // The offset is measured in pixels, not characters.
+    // Smooth RGB rainbow gradient for the dot-matrix game title.
+    // Position is mapped through a six-colour RGB spectrum.
+    TUint GameTitleRgb(TInt aPosition)
+    {
+        TInt p = aPosition % 1536;
+        if (p < 0) p += 1536;
+        TInt r = 0, g = 0, b = 0;
+        if (p < 256) { r = 255; g = p; }
+        else if (p < 512) { r = 511 - p; g = 255; }
+        else if (p < 768) { g = 255; b = p - 512; }
+        else if (p < 1024) { g = 1023 - p; b = 255; }
+        else if (p < 1280) { r = p - 1024; b = 255; }
+        else { r = 255; b = 1535 - p; }
+        return (TUint)((r << 16) | (g << 8) | b);
+    }
+
+    // Draw a rounded LED dot-matrix title with a continuous RGB gradient.
+    // Long titles scroll smoothly inside the same fixed header lane.
     void DrawMarqueeGameTitle(CWindowGc& aGc, const TDesC& aName,
                               TInt aX, TInt aY, TInt aScale,
                               TUint aColor, TInt aLaneWidth,
                               TInt aOffset)
     {
         const TInt length = aName.Length();
-        const TInt cycleLength = length + 3;
         const TInt charWidth = 6 * aScale;
         const TInt laneRight = aX + aLaneWidth;
-        const TInt cycleWidth = cycleLength * charWidth;
-        if (length <= 0 || cycleWidth <= 0)
+        if (length <= 0 || charWidth <= 0 || aLaneWidth <= 0)
             return;
 
-        // Keep short titles stationary instead of repeating them.
-        if (length * charWidth <= aLaneWidth)
-        {
-            char label[128];
-            TInt count = length < 120 ? length : 120;
-            for (TInt i = 0; i < count; ++i)
-            {
-                TChar ch(aName[i]);
-                const TUint code = ch.GetUpperCase();
-                label[i] = (code >= 32 && code <= 126) ? (char)code : ' ';
-            }
-            label[count] = 0;
-            DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
-            return;
-        }
+        const TBool scrolling = length * charWidth > aLaneWidth;
+        const TInt cycleLength = scrolling ? length + 3 : length;
+        const TInt cycleWidth = cycleLength * charWidth;
+        const TInt copies = scrolling ? 2 : 1;
 
         aGc.SetPenStyle(CGraphicsContext::ENullPen);
         aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-        aGc.SetBrushColor(TRgb(aColor));
 
-        // Draw two copies of the text cycle so the end joins smoothly
-        // to the beginning without a sudden jump.
-        for (TInt copy = 0; copy < 2; ++copy)
+        for (TInt copy = 0; copy < copies; ++copy)
         {
             for (TInt i = 0; i < cycleLength; ++i)
             {
-                const TInt source = i < length ? i : -1;
                 TUint8 rows[7];
-                if (source < 0)
+                if (i >= length)
                     for (TInt row = 0; row < 7; ++row) rows[row] = 0;
                 else
                 {
-                    TChar ch(aName[source]);
+                    TChar ch(aName[i]);
                     const TUint code = ch.GetUpperCase();
-                    GetGlyph((code >= 32 && code <= 126) ? (TUint8)code : (TUint8)' ', rows);
+                    GetGlyph((code >= 32 && code <= 126) ?
+                             (TUint8)code : (TUint8)' ', rows);
                 }
 
                 const TInt glyphX = aX + copy * cycleWidth +
-                                    i * charWidth - aOffset;
+                                    i * charWidth - (scrolling ? aOffset : 0);
                 for (TInt row = 0; row < 7; ++row)
                 {
                     for (TInt col = 0; col < 5; ++col)
@@ -803,10 +803,15 @@ namespace
                         const TInt right = left + aScale;
                         const TInt clippedLeft = left < aX ? aX : left;
                         const TInt clippedRight = right > laneRight ? laneRight : right;
-                        if (clippedLeft < clippedRight)
-                            aGc.DrawRect(TRect(clippedLeft,
-                                aY + row * aScale, clippedRight,
-                                aY + (row + 1) * aScale));
+                        if (clippedLeft >= clippedRight)
+                            continue;
+
+                        const TInt gradientPosition =
+                            ((left - aX) * 1536) / aLaneWidth;
+                        aGc.SetBrushColor(TRgb(GameTitleRgb(gradientPosition)));
+                        const TInt top = aY + row * aScale;
+                        aGc.DrawEllipse(TRect(clippedLeft, top,
+                            clippedRight, top + aScale));
                     }
                 }
             }
