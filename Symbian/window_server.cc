@@ -881,10 +881,11 @@ namespace
         DrawTextBitmap(aGc, aState.language ? "MODE" : "VIEW",
                        238 * sx, 62 * sy, fs, KMuted);
 
-        // Selected game heading.
-        DrawTextBitmap(aGc, "GBA", 18 * sx, 79 * sy, fs + 1, KMuted);
-        DrawTextBitmap(aGc, aState.selectedView == 2 ? "ALL GAMES" : "SELECT A GAME",
-                       88 * sx, 79 * sy, fs + 1, KWhite);
+        // GBA label sits directly below the Game Library title in every view.
+        DrawTextBitmap(aGc, "GBA", 18 * sx, 46 * sy, fs + 1, KMuted);
+        if (aState.selectedView == 2)
+            DrawTextBitmap(aGc, "ALL GAMES",
+                           88 * sx, 79 * sy, fs + 1, KWhite);
 
         // The List selector switches the library to compact vertical rows:
         // a small cover at left and the game title at right.
