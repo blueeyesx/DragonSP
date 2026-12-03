@@ -625,8 +625,17 @@ namespace
             0x007D8798, 0x000078A8, 0x00007870, 0x00517D00,
             0x009B2600, 0x00213A9B, 0x008A1264, 0x00614AA8
         };
-        const TInt palette = aGameIndex < 16 ? aGameIndex :
-            ((aGameIndex * 7 + aGameIndex / 3) % 16);
+        // Use the ROM's sorted display position directly. The first nine
+        // positions are fixed to the user's exact requested color order.
+        // After position nine, rotate only through the extra vivid colors.
+        TInt palette = 0;
+        if (aGameIndex >= 0 && aGameIndex < 9)
+            palette = aGameIndex;
+        else
+        {
+            TInt extra = aGameIndex < 0 ? 0 : (aGameIndex - 9);
+            palette = 9 + (extra % 7);
+        }
         const TUint c1 = top[palette];
         const TUint c2 = bottom[palette];
         const TInt r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
