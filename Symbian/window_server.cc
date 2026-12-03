@@ -827,11 +827,17 @@ namespace
                     aState.focusArea == 1 && aState.selectedGame == gameIndex);
                 FillRoundRect(aGc, 10 * sx, y, 300 * sx, 17 * sy,
                               5 * sc, selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, 12 * sx, y + sy, 25 * sx, 15 * sy,
+                // Keep the game artwork square (1:1) in every library view.
+                const TInt iconSize = 15 * sc;
+                const TInt iconX = 17 * sx;
+                const TInt iconY = y + (17 * sy - iconSize) / 2;
+                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
                               3 * sc, coverColors[gameIndex % 4]);
-                FillRect(aGc, 21 * sx, y + 4 * sy, 7 * sx, 8 * sy,
+                FillRect(aGc, iconX + 5 * sc, iconY + 3 * sc,
+                         5 * sc, 9 * sc,
                          (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, 17 * sx, y + 7 * sy, 15 * sx, 2 * sy, KWhite);
+                FillRect(aGc, iconX + 2 * sc, iconY + 6 * sc,
+                         11 * sc, 2 * sc, KWhite);
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], 46 * sx,
                               y + 6 * sy, fs, selected ? KWhite : KMuted, 30);
             }
@@ -862,12 +868,17 @@ namespace
                               selected ? KCyan : 0x00202B3D);
                 FillRoundRect(aGc, x, y, cardW, cardH, 7 * sc,
                               coverColors[gameIndex % 4]);
-                FillRoundRect(aGc, x + 4 * sx, y + 4 * sy,
-                              cardW - 8 * sx, 30 * sy, 5 * sc, 0x0010182C);
-                FillRect(aGc, x + 27 * sx, y + 8 * sy,
-                         12 * sx, 22 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, x + 17 * sx, y + 17 * sy,
-                         32 * sx, 4 * sy, KWhite);
+                // Square 1:1 artwork area, centered inside the game tile.
+                const TInt iconSize = 30 * sc;
+                const TInt iconX = x + (cardW - iconSize) / 2;
+                const TInt iconY = y + 4 * sy;
+                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
+                              5 * sc, 0x0010182C);
+                FillRect(aGc, iconX + 9 * sc, iconY + 4 * sc,
+                         12 * sc, 22 * sc,
+                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                FillRect(aGc, iconX + 3 * sc, iconY + 13 * sc,
+                         24 * sc, 4 * sc, KWhite);
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                               x + 4 * sx, y + 39 * sy, fs,
                               KWhite, 9);
@@ -901,12 +912,17 @@ namespace
                               selected ? KCyan : 0x00202B3D);
                 FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc,
                               coverColors[gameIndex % 4]);
-                FillRoundRect(aGc, x + 4 * sx, cardY + 5 * sy,
-                              cardW - 8 * sx, 38 * sy, 5 * sc, 0x0010182C);
-                FillRect(aGc, x + 27 * sx, cardY + 12 * sy,
-                         12 * sx, 23 * sy, (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, x + 18 * sx, cardY + 20 * sy,
-                         30 * sx, 5 * sy, 0x00FFFFFF);
+                // Square 1:1 artwork area, centered inside the carousel card.
+                const TInt iconSize = 38 * sc;
+                const TInt iconX = x + (cardW - iconSize) / 2;
+                const TInt iconY = cardY + 5 * sy;
+                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
+                              5 * sc, 0x0010182C);
+                FillRect(aGc, iconX + 12 * sc, iconY + 7 * sc,
+                         14 * sc, 24 * sc,
+                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                FillRect(aGc, iconX + 4 * sc, iconY + 17 * sc,
+                         30 * sc, 5 * sc, 0x00FFFFFF);
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], x + 5 * sx,
                               cardY + 49 * sy, fs, KWhite, 9);
             }
