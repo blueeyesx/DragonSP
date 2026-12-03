@@ -914,7 +914,7 @@ namespace
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 175 * sy, fs, KMuted);
             else
                 for (TInt i = 0; i < KVisibleGridGames; ++i)
-                    FillRect(aGc, (48 + i * 12) * sx, 166 * sy,
+                    FillRect(aGc, (138 + i * 12) * sx, 166 * sy,
                              (i == aState.selectedGame - aState.gridScrollOffset) ? 5 * sx : 3 * sx,
                              3 * sy,
                              (i == aState.selectedGame - aState.gridScrollOffset) ? KCyan : KMuted);
