@@ -161,6 +161,43 @@ namespace
         fs.Close();
     }
 
+    const TDesC& KTitleRgbFile()
+    {
+        _LIT(KFile, "C:\\Data\\DragonSP\\title_rgb.dat");
+        return KFile;
+    }
+
+    void LoadTitleRgb(TBool& aEnabled)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        RFile file;
+        if (file.Open(fs, KTitleRgbFile(), EFileRead | EFileShareReadersOnly) == KErrNone)
+        {
+            TBuf8<4> data;
+            if (file.Read(data) == KErrNone && data.Length() > 0)
+                aEnabled = (data[0] != '0');
+            file.Close();
+        }
+        fs.Close();
+    }
+
+    void SaveTitleRgb(TBool aEnabled)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        fs.MkDirAll(KLanguageFolder);
+        RFile file;
+        if (file.Replace(fs, KTitleRgbFile(), EFileWrite | EFileShareExclusive) == KErrNone)
+        {
+            TBuf8<1> data;
+            data.Append((TUint8)(aEnabled ? '1' : '0'));
+            file.Write(data);
+            file.Close();
+        }
+        fs.Close();
+    }
+
     struct TDragonSPState;
     void ScanDragonSPGames(TDragonSPState& aState);
 
@@ -175,6 +212,7 @@ namespace
         TInt selectedMenu;
         TBool menuVisible;
         TBool quickMenuEnabled;
+        TBool titleRgbEnabled;
         TBool menuInfoVisible;
         TInt menuInfoItem;
         TBool exitDialog;
@@ -212,6 +250,7 @@ namespace
               selectedMenu(0),
               menuVisible(EFalse),
               quickMenuEnabled(EFalse),
+              titleRgbEnabled(ETrue),
               menuInfoVisible(EFalse),
               menuInfoItem(0),
               exitDialog(EFalse),
@@ -245,6 +284,7 @@ namespace
             LoadLanguage(language);
             LoadView(selectedView);
             LoadQuickMenu(quickMenuEnabled);
+            LoadTitleRgb(titleRgbEnabled);
             ScanDragonSPGames(*this);
         }
 
@@ -371,11 +411,11 @@ namespace
             else if (aState.selectedSettingPage == 0)
             {
                 if (aDirection == EDragonSPKeyLeft)
-                    aState.selectedSettingOption = (aState.selectedSettingOption + 2) % 3;
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 4) % 5;
                 else if (aDirection == EDragonSPKeyRight)
-                    aState.selectedSettingOption = (aState.selectedSettingOption + 1) % 3;
+                    aState.selectedSettingOption = (aState.selectedSettingOption + 1) % 5;
                 else if (aDirection == EDragonSPKeyUp || aDirection == EDragonSPKeyDown)
-                    aState.selectedSettingOption = 2;
+                    aState.selectedSettingOption = 4;
             }
             else if (aState.selectedSettingPage == 5)
             {
@@ -760,7 +800,7 @@ namespace
     void DrawMarqueeGameTitle(CWindowGc& aGc, const TDesC& aName,
                               TInt aX, TInt aY, TInt aScale,
                               TUint aColor, TInt aLaneWidth,
-                              TInt aOffset)
+                              TInt aOffset, TBool aRgbEnabled)
     {
         const TInt length = aName.Length();
         const TInt charWidth = 6 * aScale;
@@ -808,7 +848,8 @@ namespace
 
                         const TInt gradientPosition =
                             ((left - aX) * 1536) / aLaneWidth;
-                        aGc.SetBrushColor(TRgb(GameTitleRgb(gradientPosition)));
+                        aGc.SetBrushColor(TRgb(aRgbEnabled ?
+                            GameTitleRgb(gradientPosition) : aColor));
                         const TInt top = aY + row * aScale;
                         aGc.DrawEllipse(TRect(clippedLeft, top,
                             clippedRight, top + aScale));
@@ -981,7 +1022,8 @@ namespace
             DrawMarqueeGameTitle(aGc,
                 *aState.gameNames[aState.selectedGame],
                 58 * sx, 46 * sy, titleScale, KWhite,
-                titleLaneWidth, aState.titleMarqueeOffset);
+                titleLaneWidth, aState.titleMarqueeOffset,
+                aState.titleRgbEnabled);
         }
         if (aState.selectedView == 2)
             DrawTextBitmap(aGc, "ALL GAMES",
@@ -1223,19 +1265,25 @@ namespace
             {
                 const char* titles[6] = {aState.language ? "PENGATURAN TAMPILAN" : "DISPLAY SETTINGS", aState.language ? "PENGELOLA WALLPAPER" : "WALLPAPER MANAGER", aState.language ? "PENGATURAN AUDIO" : "AUDIO SETTINGS", aState.language ? "PENGATURAN TOMBOL" : "INPUT KEY MAPPING", aState.language ? "PENGATURAN SISTEM" : "SYSTEM SETTINGS", aState.language ? "PILIH BAHASA" : "LANGUAGE"};
                 DrawTextBitmap(aGc, titles[aState.selectedSettingPage], 20 * sx, 66 * sy, fs, KWhite);
-                FillRoundRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 65 * sy, 8 * sc, KPanel);
+                FillRoundRect(aGc, 12 * sx, 84 * sy, (aWidth / sx - 24) * sx, 88 * sy, 8 * sc, KPanel);
                 if (aState.selectedSettingPage == 0)
                 {
-                    DrawTextBitmap(aGc, aState.language ? "MENU CEPAT DI MODE GRID" : "QUICK MENU IN GRID MODE", 22 * sx, 98 * sy, fs, KCyan);
-                    FillRoundRect(aGc, 20 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
-                                  aState.selectedSettingOption == 0 ? KCyan :
-                                  (aState.quickMenuEnabled ? KBlue : KPanelLight));
-                    FillRoundRect(aGc, 154 * sx, 116 * sy, 126 * sx, 25 * sy, 7 * sc,
-                                  aState.selectedSettingOption == 1 ? KCyan :
-                                  (!aState.quickMenuEnabled ? KBlue : KPanelLight));
-                    DrawTextBitmap(aGc, aState.language ? "AKTIF" : "ON", 66 * sx, 125 * sy, fs, KWhite);
-                    DrawTextBitmap(aGc, aState.language ? "NONAKTIF" : "OFF", 194 * sx, 125 * sy, fs, KWhite);
-                    DrawTextBitmap(aGc, aState.language ? "PILIH DENGAN KIRI / KANAN" : "LEFT / RIGHT TO SELECT", 20 * sx, 166 * sy, fs, KMuted);
+                    DrawTextBitmap(aGc, aState.language ? "MENU CEPAT DI MODE GRID" : "QUICK MENU IN GRID MODE", 20 * sx, 94 * sy, fs, KCyan);
+                    FillRoundRect(aGc, 20 * sx, 103 * sy, 126 * sx, 22 * sy, 6 * sc,
+                                  aState.selectedSettingOption == 0 ? KCyan : (aState.quickMenuEnabled ? KBlue : KPanelLight));
+                    FillRoundRect(aGc, 154 * sx, 103 * sy, 126 * sx, 22 * sy, 6 * sc,
+                                  aState.selectedSettingOption == 1 ? KCyan : (!aState.quickMenuEnabled ? KBlue : KPanelLight));
+                    DrawTextBitmap(aGc, aState.language ? "AKTIF" : "ON", 66 * sx, 111 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "NONAKTIF" : "OFF", 194 * sx, 111 * sy, fs, KWhite);
+
+                    DrawTextBitmap(aGc, aState.language ? "EFEK JUDUL RGB DOT MATRIX" : "RGB DOT MATRIX TITLE", 20 * sx, 133 * sy, fs, KCyan);
+                    FillRoundRect(aGc, 20 * sx, 142 * sy, 126 * sx, 22 * sy, 6 * sc,
+                                  aState.selectedSettingOption == 2 ? KCyan : (aState.titleRgbEnabled ? KBlue : KPanelLight));
+                    FillRoundRect(aGc, 154 * sx, 142 * sy, 126 * sx, 22 * sy, 6 * sc,
+                                  aState.selectedSettingOption == 3 ? KCyan : (!aState.titleRgbEnabled ? KBlue : KPanelLight));
+                    DrawTextBitmap(aGc, aState.language ? "AKTIF" : "ON", 66 * sx, 150 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "NONAKTIF" : "OFF", 194 * sx, 150 * sy, fs, KWhite);
+                    DrawTextBitmap(aGc, aState.language ? "ARAH / OK UNTUK PILIH" : "ARROWS / OK TO SELECT", 20 * sx, 168 * sy, fs, KMuted);
                 }
                 else if (aState.selectedSettingPage == 5)
                 {
@@ -1252,7 +1300,7 @@ namespace
                     DrawTextBitmap(aGc, "OPTIONS", 22 * sx, 98 * sy, fs, KCyan);
                 FillRoundRect(aGc, 12 * sx, 178 * sy, 92 * sx, 22 * sy, 7 * sc,
                               ((aState.selectedSettingPage == 5 && aState.selectedSettingOption == 2) ||
-                               (aState.selectedSettingPage == 0 && aState.selectedSettingOption == 2)) ? KCyan : KPanel);
+                               (aState.selectedSettingPage == 0 && aState.selectedSettingOption == 4)) ? KCyan : KPanel);
                 DrawTextBitmap(aGc, aState.language ? "KEMBALI" : "BACK", 22 * sx, 186 * sy, fs, KWhite);
             }
 
@@ -1474,12 +1522,18 @@ namespace
             }
             else if (aState.selectedSettingPage == 0 && y >= 84 && y < 170)
             {
-                const TInt choice = (y - 84) / 28;
-                if (choice == 0 || choice == 1)
+                const TInt choice = x < 160 ? 0 : 1;
+                if (y < 132)
                 {
                     aState.quickMenuEnabled = (choice == 0);
                     SaveQuickMenu(aState.quickMenuEnabled);
                     aState.selectedSettingOption = choice;
+                }
+                else
+                {
+                    aState.titleRgbEnabled = (choice == 0);
+                    SaveTitleRgb(aState.titleRgbEnabled);
+                    aState.selectedSettingOption = 2 + choice;
                 }
             }
             else if (aState.selectedSettingPage == 1 && y >= 84 && y < 170)
@@ -1630,12 +1684,17 @@ namespace
                 else aState.exitDialog = EFalse;            }
             else if (aState.settingsVisible && aState.selectedSettingPage == 0)
             {
-                if (aState.selectedSettingOption == 2)
+                if (aState.selectedSettingOption == 4)
                     aState.selectedSettingPage = -1;
-                else
+                else if (aState.selectedSettingOption <= 1)
                 {
                     aState.quickMenuEnabled = (aState.selectedSettingOption == 0);
                     SaveQuickMenu(aState.quickMenuEnabled);
+                }
+                else
+                {
+                    aState.titleRgbEnabled = (aState.selectedSettingOption == 2);
+                    SaveTitleRgb(aState.titleRgbEnabled);
                 }
             }
             else if (aState.settingsVisible && aState.selectedSettingPage == 5)
