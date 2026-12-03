@@ -739,31 +739,62 @@ namespace
         }
     }
 
-    // Draw a fixed-width title window. Long names advance automatically
-    // one character at a time, with a short blank gap before repeating.
+    // Draw a smoothly scrolling title inside a fixed header lane.
+    // The offset is measured in pixels, not characters.
     void DrawMarqueeGameTitle(CWindowGc& aGc, const TDesC& aName,
                               TInt aX, TInt aY, TInt aScale,
                               TUint aColor, TInt aVisibleChars,
                               TInt aOffset)
     {
-        char label[20];
         const TInt length = aName.Length();
         const TInt cycleLength = length + 3;
-        for (TInt i = 0; i < aVisibleChars && i < 18; ++i)
+        const TInt charWidth = 6 * aScale;
+        const TInt laneRight = aX + aVisibleChars * charWidth;
+        const TInt cycleWidth = cycleLength * charWidth;
+        if (length <= 0 || cycleWidth <= 0)
+            return;
+
+        aGc.SetPenStyle(CGraphicsContext::ENullPen);
+        aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+        aGc.SetBrushColor(TRgb(aColor));
+
+        // Draw two copies of the text cycle so the end joins smoothly
+        // to the beginning without a sudden jump.
+        for (TInt copy = 0; copy < 2; ++copy)
         {
-            TInt source = (aOffset + i) % cycleLength;
-            if (source >= length)
-                label[i] = ' ';
-            else
+            for (TInt i = 0; i < cycleLength; ++i)
             {
-                TChar ch(aName[source]);
-                const TUint code = ch.GetUpperCase();
-                label[i] = (code >= 32 && code <= 126) ? (char)code : ' ';
+                const TInt source = i < length ? i : -1;
+                TUint8 rows[7];
+                if (source < 0)
+                    for (TInt row = 0; row < 7; ++row) rows[row] = 0;
+                else
+                {
+                    TChar ch(aName[source]);
+                    const TUint code = ch.GetUpperCase();
+                    GetGlyph((code >= 32 && code <= 126) ? (TUint8)code : (TUint8)' ', rows);
+                }
+
+                const TInt glyphX = aX + copy * cycleWidth +
+                                    i * charWidth - aOffset;
+                for (TInt row = 0; row < 7; ++row)
+                {
+                    for (TInt col = 0; col < 5; ++col)
+                    {
+                        if (!(rows[row] & (1 << (4 - col))))
+                            continue;
+                        const TInt left = glyphX + col * aScale;
+                        const TInt right = left + aScale;
+                        const TInt clippedLeft = left < aX ? aX : left;
+                        const TInt clippedRight = right > laneRight ? laneRight : right;
+                        if (clippedLeft < clippedRight)
+                            aGc.DrawRect(TRect(clippedLeft,
+                                aY + row * aScale, clippedRight,
+                                aY + (row + 1) * aScale));
+                    }
+                }
             }
         }
-        const TInt count = aVisibleChars < 18 ? aVisibleChars : 18;
-        label[count] = 0;
-        DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
     }
 
     void DrawGameTitle(CWindowGc& aGc, const TDesC& aName,
@@ -1944,11 +1975,11 @@ namespace
                 if (focusedLength > 14)
                 {
                     ++state.titleMarqueeFrame;
-                    if (state.titleMarqueeFrame >= 24)
+                    if (state.titleMarqueeFrame >= 4)
                     {
                         state.titleMarqueeFrame = 0;
                         ++state.titleMarqueeOffset;
-                        if (state.titleMarqueeOffset >= focusedLength + 3)
+                        if (state.titleMarqueeOffset >= (focusedLength + 3) * 6 * (state.fontSize + 1))
                             state.titleMarqueeOffset = 0;
                         window.Invalidate();
                     }
