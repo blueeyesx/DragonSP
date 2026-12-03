@@ -2082,7 +2082,7 @@ if (!hasCover)
                 // EEventKeyDown to this window, which leaves the UI unresponsive.
                 if (event.Type() == EEventKey)
                 {
-                    // Avoid synchronous file I/O on every physical key press.
+                    LogPhysicalKeyEvent(*event.Key());
                     HandlePhysicalKey(state, event.Key()->iCode,
                                       event.Key()->iScanCode);
                     window.Invalidate();
@@ -2300,7 +2300,7 @@ if (!hasCover)
                 if (focusedLength * 6 * marqueeTextScale > marqueeLaneWidth)
                 {
                     ++state.titleMarqueeFrame;
-                    if (state.titleMarqueeFrame >= 2)
+                    if (state.titleMarqueeFrame >= 4)
                     {
                         state.titleMarqueeFrame = 0;
                         ++state.titleMarqueeOffset;
@@ -2335,7 +2335,7 @@ if (!hasCover)
                 }
                 window.Invalidate();
                 aSession.Flush();
-                User::After(8000); // ~8 ms per frame; keep physical input responsive.
+                User::After(12000); // ~12 ms per frame, lightweight for ARMv6.
             }
         }
 
