@@ -19,6 +19,7 @@ namespace
     const TUint KDark       = 0x000A1220;
 
     _LIT(KLanguageFile, "C:\\Data\\DragonSP\\language.dat");
+    _LIT(KViewFile, "C:\\Data\\DragonSP\\view.dat");
     _LIT(KLanguageFolder, "C:\\Data\\DragonSP\\");
     _LIT(KInputDebugFile, "C:\\Data\\DragonSP\\input_debug.log");
     const TInt KVisibleGridGames = 4;
@@ -88,6 +89,40 @@ namespace
         {
             TBuf8<1> data;
             data.Append((TUint8)(aLanguage ? '1' : '0'));
+            file.Write(data);
+            file.Close();
+        }
+        fs.Close();
+    }
+
+    void LoadView(TInt& aView)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        RFile file;
+        if (file.Open(fs, KViewFile, EFileRead | EFileShareReadersOnly) == KErrNone)
+        {
+            TBuf8<4> data;
+            if (file.Read(data) == KErrNone && data.Length() > 0)
+            {
+                const TInt value = data[0] - '0';
+                if (value >= 0 && value <= 2) aView = value;
+            }
+            file.Close();
+        }
+        fs.Close();
+    }
+
+    void SaveView(TInt aView)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone) return;
+        fs.MkDirAll(KLanguageFolder);
+        RFile file;
+        if (file.Replace(fs, KViewFile, EFileWrite | EFileShareExclusive) == KErrNone)
+        {
+            TBuf8<1> data;
+            data.Append((TUint8)('0' + aView));
             file.Write(data);
             file.Close();
         }
@@ -168,6 +203,7 @@ namespace
             DragonSPLoadWallpaper(wallpaper);
             DragonSPLoadKeyMap(keyMap);
             LoadLanguage(language);
+            LoadView(selectedView);
             ScanDragonSPGames(*this);
         }
 
@@ -1061,6 +1097,7 @@ namespace
         if (item == 0 || item == 1 || item == 2)
         {
             aState.selectedView = item == 0 ? 2 : (item == 1 ? 0 : 1);
+            SaveView(aState.selectedView);
             aState.focusArea = 1;
             if (aState.selectedGame >= aState.gameCount)
                 aState.selectedGame = aState.gameCount > 0 ? aState.gameCount - 1 : 0;
@@ -1210,8 +1247,10 @@ namespace
         // Single shortcut cycles through the three library layouts.
         if (y >= 48 && y <= 72 && x >= 270 && x <= 310)
         {
-            SetFocus(aState, 0, 0);
+            aState.focusArea = 0;
+            aState.focusIndex = 0;
             aState.selectedView = (aState.selectedView + 1) % 3;
+            SaveView(aState.selectedView);
             aState.focusArea = 1;
             aState.focusIndex = aState.selectedGame;
             return;
@@ -1352,6 +1391,7 @@ namespace
             else if (aState.focusArea == 0)
             {
                 aState.selectedView = (aState.selectedView + 1) % 3;
+                SaveView(aState.selectedView);
                 aState.focusArea = 1;
                 aState.focusIndex = aState.selectedGame;
             }
