@@ -983,10 +983,66 @@ namespace
         return err == KErrNone;
     }
 
+        // Build a grayscale transparency mask for the Grid cover.
+    // White keeps the cover visible; black reveals the live UI underneath.
+    TBool CreateRoundedCoverMask(CFbsBitmap& aMask, TInt aSourceWidth,
+                                 TInt aSourceHeight, TInt aDestWidth,
+                                 TInt aDestHeight, TInt aRadius)
+    {
+        if (aSourceWidth <= 0 || aSourceHeight <= 0 ||
+            aDestWidth <= 0 || aDestHeight <= 0 || aRadius <= 0)
+            return EFalse;
+
+        if (aMask.Create(TSize(aSourceWidth, aSourceHeight),
+                         EGray256) != KErrNone)
+            return EFalse;
+
+        HBufC8* row = HBufC8::New(aSourceWidth);
+        if (row == NULL)
+            return EFalse;
+
+        TPtr8 rowPtr = row->Des();
+        for (TInt y = 0; y < aSourceHeight; ++y)
+        {
+            rowPtr.SetLength(aSourceWidth);
+            rowPtr.Fill(0xFF);
+
+            const TInt destY = (y * aDestHeight) / aSourceHeight;
+            if (destY < aRadius || destY >= aDestHeight - aRadius)
+            {
+                const TInt localY = destY < aRadius
+                    ? destY : aDestHeight - destY - 1;
+                const TInt dy2 = 2 * aRadius - (2 * localY + 1);
+
+                for (TInt x = 0; x < aSourceWidth; ++x)
+                {
+                    const TInt destX = (x * aDestWidth) / aSourceWidth;
+                    if (destX >= aRadius &&
+                        destX < aDestWidth - aRadius)
+                        continue;
+
+                    const TInt localX = destX < aRadius
+                        ? destX : aDestWidth - destX - 1;
+                    const TInt dx2 = 2 * aRadius - (2 * localX + 1);
+
+                    if (dx2 * dx2 + dy2 * dy2 >
+                        4 * aRadius * aRadius)
+                        rowPtr[x] = 0x00;
+                }
+            }
+
+            aMask.SetScanLine(rowPtr, y);
+        }
+
+        delete row;
+        return ETrue;
+    }
+
     // Cover filenames match the ROM basename. BMP support is independent
     // of ImageConversion so a missing JPEG decoder cannot prevent startup.
     TBool DrawGridGameCover(CWindowGc& aGc, const TDesC& aRomName,
-                            TInt aX, TInt aY, TInt aWidth, TInt aHeight)
+                            TInt aX, TInt aY, TInt aWidth, TInt aHeight,
+                            TInt aRadius)
     {
         TInt baseLength = aRomName.Length();
         for (TInt i = baseLength - 1; i >= 0; --i)
@@ -1018,59 +1074,23 @@ namespace
             CFbsBitmap bitmap;
             if (LoadBmp24(coverPath, bitmap))
             {
-                aGc.DrawBitmap(
-                    TRect(aX, aY, aX + aWidth, aY + aHeight),
-                    &bitmap);
-                drawn = ETrue;
+                const TSize sourceSize = bitmap.SizeInPixels();
+                CFbsBitmap mask;
+                if (CreateRoundedCoverMask(mask, sourceSize.iWidth,
+                        sourceSize.iHeight, aWidth, aHeight, aRadius))
+                {
+                    aGc.DrawBitmapMasked(
+                        TRect(aX, aY, aX + aWidth, aY + aHeight),
+                        &bitmap,
+                        TRect(TPoint(0, 0), sourceSize),
+                        &mask,
+                        EFalse);
+                    drawn = ETrue;
+                }
             }
         }
         bitmapSession.Disconnect();
         return drawn;
-    }
-
-    // Mask the four cover corners to match the rounded inner Grid card.
-    // The mask color is the same card fill drawn immediately before the cover.
-    void MaskRoundedCoverCorners(CWindowGc& aGc, TInt aX, TInt aY,
-                                 TInt aWidth, TInt aHeight,
-                                 TInt aRadius, TUint aBackground)
-    {
-        if (aRadius <= 0 || aWidth <= 0 || aHeight <= 0)
-            return;
-
-        aGc.SetPenStyle(CGraphicsContext::ENullPen);
-        aGc.SetBrushStyle(CGraphicsContext::ESolidBrush);
-        aGc.SetBrushColor(TRgb(aBackground));
-
-        // Pixel-center circle coverage keeps all four corners symmetric
-        // and avoids the pointed shape from the previous integer estimate.
-        for (TInt row = 0; row < aRadius; ++row)
-        {
-            const TInt dy2 = 2 * aRadius - (2 * row + 1);
-            TInt mask = 0;
-            for (TInt col = 0; col < aRadius; ++col)
-            {
-                const TInt dx2 = 2 * aRadius - (2 * col + 1);
-                if (dx2 * dx2 + dy2 * dy2 >
-                    4 * aRadius * aRadius)
-                    ++mask;
-                else
-                    break;
-            }
-
-            if (mask <= 0)
-                continue;
-
-            aGc.DrawRect(TRect(aX, aY + row,
-                               aX + mask, aY + row + 1));
-            aGc.DrawRect(TRect(aX + aWidth - mask, aY + row,
-                               aX + aWidth, aY + row + 1));
-
-            const TInt bottomY = aY + aHeight - row - 1;
-            aGc.DrawRect(TRect(aX, bottomY,
-                               aX + mask, bottomY + 1));
-            aGc.DrawRect(TRect(aX + aWidth - mask, bottomY,
-                               aX + aWidth, bottomY + 1));
-        }
     }
 
 void DrawCard(
@@ -1329,21 +1349,11 @@ void DrawCard(
                               coverColors[gameIndex % 4]);
                 // Real cover fills the card up to the focus frame.
                 // Show the placeholder and small title only when no cover exists.
-                // The cover's rounded corners reveal the frame drawn
-                // underneath, rather than the colored placeholder fill.
-                const TUint cornerRevealColor = selected
-                    ? KCyan : 0x00202B3D;
+                // The bitmap mask makes the cover corners truly transparent.
                 const TBool hasCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
-                    x, cardY, cardW, cardH);
-                if (hasCover)
-                {
-                    // Match the inner card radius. Painting with the exact
-                    // underlay color makes the corners appear transparent.
-                    MaskRoundedCoverCorners(aGc, x, cardY, cardW, cardH,
-                                            8 * sc, cornerRevealColor);
-                }
-                if (!hasCover)
+                    x, cardY, cardW, cardH, 8 * sc);
+if (!hasCover)
                 {
                     const TInt iconSize = 38 * sc;
                     const TInt iconX = x + (cardW - iconSize) / 2;
