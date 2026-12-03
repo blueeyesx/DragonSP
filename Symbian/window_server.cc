@@ -6,6 +6,7 @@
 #include <e32base.h>
 #include <w32std.h>
 #include <f32file.h>
+#include <fbs.h>
 
 namespace
 {
@@ -877,7 +878,55 @@ namespace
         DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
     }
 
-    void DrawCard(
+        // Load a per-game BMP cover from removable storage first, then internal
+    // storage. The cover filename matches the ROM name without its extension.
+    TBool DrawGridGameCover(CWindowGc& aGc, const TDesC& aRomName,
+                            TInt aX, TInt aY, TInt aWidth, TInt aHeight)
+    {
+        TInt baseLength = aRomName.Length();
+        for (TInt i = baseLength - 1; i >= 0; --i)
+        {
+            if (aRomName[i] == '.')
+            {
+                baseLength = i;
+                break;
+            }
+        }
+        if (baseLength <= 0)
+            return EFalse;
+
+        RFbsSession bitmapSession;
+        if (bitmapSession.Connect() != KErrNone)
+            return EFalse;
+
+        TFileName coverPath;
+        coverPath.Copy(_L("E:\\DragonSP\\Covers\\"));
+        coverPath.Append(aRomName.Left(baseLength));
+        coverPath.Append(_L(".bmp"));
+
+        CFbsBitmap bitmap;
+        TInt err = bitmap.Load(coverPath);
+        if (err != KErrNone)
+        {
+            coverPath.Copy(_L("C:\\DragonSP\\Covers\\"));
+            coverPath.Append(aRomName.Left(baseLength));
+            coverPath.Append(_L(".bmp"));
+            err = bitmap.Load(coverPath);
+        }
+
+        if (err == KErrNone)
+        {
+            aGc.DrawBitmap(TRect(aX, aY, aX + aWidth, aY + aHeight),
+                           bitmap);
+            bitmapSession.Disconnect();
+            return ETrue;
+        }
+
+        bitmapSession.Disconnect();
+        return EFalse;
+    }
+
+void DrawCard(
         CWindowGc& aGc,
         TInt aX,
         TInt aY,
@@ -1131,19 +1180,27 @@ namespace
                               selected ? KCyan : 0x00202B3D);
                 FillRoundRect(aGc, x, cardY, cardW, cardH, 8 * sc,
                               coverColors[gameIndex % 4]);
-                // Square 1:1 artwork area, centered inside the carousel card.
-                const TInt iconSize = 38 * sc;
-                const TInt iconX = x + (cardW - iconSize) / 2;
-                const TInt iconY = cardY + 5 * sy;
-                FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
-                              5 * sc, 0x0010182C);
-                FillRect(aGc, iconX + 12 * sc, iconY + 7 * sc,
-                         14 * sc, 24 * sc,
-                         (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                FillRect(aGc, iconX + 4 * sc, iconY + 17 * sc,
-                         30 * sc, 5 * sc, 0x00FFFFFF);
-                DrawGameTitle(aGc, *aState.gameNames[gameIndex], x + 5 * sx,
-                              cardY + 49 * sy, fs, KWhite, 9);
+                // Real cover fills the card up to the focus frame.
+                // Show the placeholder and small title only when no cover exists.
+                const TBool hasCover = DrawGridGameCover(
+                    aGc, *aState.gameNames[gameIndex],
+                    x, cardY, cardW, cardH);
+                if (!hasCover)
+                {
+                    const TInt iconSize = 38 * sc;
+                    const TInt iconX = x + (cardW - iconSize) / 2;
+                    const TInt iconY = cardY + 5 * sy;
+                    FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
+                                  5 * sc, 0x0010182C);
+                    FillRect(aGc, iconX + 12 * sc, iconY + 7 * sy,
+                             14 * sc, 24 * sy,
+                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
+                    FillRect(aGc, iconX + 4 * sc, iconY + 17 * sy,
+                             30 * sc, 5 * sy, 0x00FFFFFF);
+                    DrawGameTitle(aGc, *aState.gameNames[gameIndex],
+                                  x + 5 * sx, cardY + 49 * sy, fs,
+                                  KWhite, 9);
+                }
             }
             if (aState.gameCount == 0)
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 175 * sy, fs, KMuted);
