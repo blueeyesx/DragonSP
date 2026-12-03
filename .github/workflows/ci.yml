@@ -83,6 +83,8 @@ jobs:
           cp -a Symbian SymbianGBA
           sed -i 's/DragonSP/DragonSPGBA/g; s/0xe000d5a1/0xe000d5a3/; s/0xe000d5a2/0xe000d5a4/' SymbianGBA/symbian.toml
           sed -i 's/DragonSP/DragonSPGBA/g' SymbianGBA/CMakeLists.txt
+          # Keep the application name shown in the Nokia menu identical in both variants.
+          sed -i 's/buf = "DragonSPGBA"/buf = "DragonSP"/' SymbianGBA/DragonSP.rss
           printf '\ntarget_compile_definitions(DragonSPGBA PRIVATE DRAGONSP_GBA_CARD_ICON=1)\n' >> SymbianGBA/CMakeLists.txt
 
       - name: Build DragonSP GBA-console E32 executable
