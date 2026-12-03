@@ -1110,7 +1110,8 @@ namespace
     }
 
 
-    // Draw a compact Game Boy Advance handheld as the no-cover artwork.
+    // Draw a compact, correctly proportioned Game Boy Advance handheld.
+    // Keep the screen and the A/B controls in separate, non-overlapping zones.
     // The colored card underneath is intentionally left untouched.
     void DrawGbaConsoleIcon(CWindowGc& aGc, TInt aX, TInt aY,
                             TInt aWidth, TInt aHeight)
@@ -1118,7 +1119,7 @@ namespace
         if (aWidth < 8 || aHeight < 8)
             return;
 
-        const TInt bodyW = aWidth * 82 / 100;
+        const TInt bodyW = aWidth * 86 / 100;
         const TInt bodyH = aHeight * 48 / 100;
         const TInt bodyX = aX + (aWidth - bodyW) / 2;
         const TInt bodyY = aY + (aHeight - bodyH) / 2;
@@ -1131,9 +1132,10 @@ namespace
         FillRoundRect(aGc, bodyX + 2, bodyY + 2,
                       bodyW - 4, bodyH - 4, radius, 0x00D8D2E3);
 
-        const TInt screenW = bodyW * 34 / 100;
-        const TInt screenH = bodyH * 62 / 100;
-        const TInt screenX = bodyX + bodyW * 33 / 100;
+        // Screen occupies only the center-left portion of the shell.
+        const TInt screenW = bodyW * 32 / 100;
+        const TInt screenH = bodyH * 60 / 100;
+        const TInt screenX = bodyX + bodyW * 32 / 100;
         const TInt screenY = bodyY + (bodyH - screenH) / 2;
         FillRoundRect(aGc, screenX - 1, screenY - 1,
                       screenW + 2, screenH + 2, 1, 0x004C465D);
@@ -1142,32 +1144,37 @@ namespace
             FillRect(aGc, screenX + 1, screenY + 1,
                      screenW - 2, screenH - 2, 0x003B9B73);
 
-        const TInt cx = bodyX + bodyW * 16 / 100;
-        const TInt cy = bodyY + bodyH / 2;
+        // D-pad stays in the left control bay.
+        const TInt cx = bodyX + bodyW * 15 / 100;
+        const TInt cy = bodyY + bodyH * 48 / 100;
         const TInt arm = bodyH / 5 > 1 ? bodyH / 5 : 2;
-        const TInt thick = bodyH / 5 > 1 ? bodyH / 5 : 2;
+        const TInt thick = bodyH / 6 > 1 ? bodyH / 6 : 2;
         FillRect(aGc, cx - thick / 2, cy - arm,
                  thick, arm * 2, 0x003B3548);
         FillRect(aGc, cx - arm, cy - thick / 2,
                  arm * 2, thick, 0x003B3548);
 
-        const TInt buttonR = bodyH / 7 > 1 ? bodyH / 7 : 1;
-        const TInt bx = bodyX + bodyW * 78 / 100;
-        const TInt by = bodyY + bodyH / 2;
-        FillRoundRect(aGc, bx - buttonR, by - buttonR,
+        // A and B are two distinct buttons on the far right, outside the screen.
+        const TInt buttonR = bodyH / 10 > 1 ? bodyH / 10 : 1;
+        const TInt buttonAX = bodyX + bodyW * 85 / 100;
+        const TInt buttonAY = bodyY + bodyH * 38 / 100;
+        const TInt buttonBX = bodyX + bodyW * 76 / 100;
+        const TInt buttonBY = bodyY + bodyH * 64 / 100;
+        FillRoundRect(aGc, buttonAX - buttonR, buttonAY - buttonR,
                       buttonR * 2 + 1, buttonR * 2 + 1,
                       buttonR, 0x00C83F54);
-        FillRoundRect(aGc, bx - buttonR * 3, by - buttonR / 2,
+        FillRoundRect(aGc, buttonBX - buttonR, buttonBY - buttonR,
                       buttonR * 2 + 1, buttonR * 2 + 1,
                       buttonR, 0x00D7A52B);
 
-        const TInt keyW = bodyW / 10 > 1 ? bodyW / 10 : 2;
-        const TInt keyH = bodyH / 8 > 1 ? bodyH / 8 : 1;
-        FillRoundRect(aGc, bodyX + bodyW * 47 / 100,
-                      bodyY + bodyH * 78 / 100,
+        // Small Start/Select keys sit below the screen, not on top of it.
+        const TInt keyW = bodyW / 11 > 1 ? bodyW / 11 : 2;
+        const TInt keyH = bodyH / 10 > 1 ? bodyH / 10 : 1;
+        FillRoundRect(aGc, bodyX + bodyW * 43 / 100,
+                      bodyY + bodyH * 82 / 100,
                       keyW, keyH, 1, 0x00635D70);
-        FillRoundRect(aGc, bodyX + bodyW * 58 / 100,
-                      bodyY + bodyH * 78 / 100,
+        FillRoundRect(aGc, bodyX + bodyW * 56 / 100,
+                      bodyY + bodyH * 82 / 100,
                       keyW, keyH, 1, 0x00635D70);
     }
 
