@@ -82,6 +82,8 @@ jobs:
         run: |
           cp -a Symbian SymbianGBA
           sed -i 's/DragonSP/DragonSPGBA/g; s/0xe000d5a1/0xe000d5a3/; s/0xe000d5a2/0xe000d5a4/' SymbianGBA/symbian.toml
+          # The Nokia launcher caption is controlled by [application] metadata.
+          sed -i '/^\[application\]/,$ s/^caption = "DragonSPGBA"/caption = "DragonSP"/; /^\[application\]/,$ s/^short_caption = "DragonSPGBA"/short_caption = "DragonSP"/' SymbianGBA/symbian.toml
           sed -i 's/DragonSP/DragonSPGBA/g' SymbianGBA/CMakeLists.txt
           # Keep the application name shown in the Nokia menu identical in both variants.
           sed -i 's/buf = "DragonSPGBA"/buf = "DragonSP"/' SymbianGBA/DragonSP.rss
