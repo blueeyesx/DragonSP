@@ -1313,19 +1313,7 @@ void DrawCard(
                 const TBool hasAllGamesCover = DrawGridGameCover(
                     aGc, *aState.gameNames[gameIndex],
                     x, y, cardSize, cardSize, 7 * sc);
-                if (!hasAllGamesCover)
-                {
-                    const TInt iconSize = 38 * sc;
-                    const TInt iconX = x + (cardSize - iconSize) / 2;
-                    const TInt iconY = y + (cardSize - iconSize) / 2;
-                    FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
-                                  5 * sc, 0x0010182C);
-                    FillRect(aGc, iconX + 12 * sc, iconY + 7 * sy,
-                             14 * sc, 24 * sy,
-                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                    FillRect(aGc, iconX + 4 * sc, iconY + 17 * sy,
-                             30 * sc, 5 * sy, 0x00FFFFFF);
-                }
+                // Keep All Games tiles clean when no external cover exists.
             }
             if (aState.gameCount == 0)
                 DrawTextBitmap(aGc, "NO GAMES FOUND", 92 * sx, 125 * sy, fs, KMuted);
@@ -1364,16 +1352,8 @@ void DrawCard(
                     x, cardY, cardW, cardH, 8 * sc);
 if (!hasCover)
                 {
-                    const TInt iconSize = 38 * sc;
-                    const TInt iconX = x + (cardW - iconSize) / 2;
-                    const TInt iconY = cardY + 5 * sy;
-                    FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
-                                  5 * sc, 0x0010182C);
-                    FillRect(aGc, iconX + 12 * sc, iconY + 7 * sy,
-                             14 * sc, 24 * sy,
-                             (gameIndex % 2) ? KCyan : 0x00E8C56A);
-                    FillRect(aGc, iconX + 4 * sc, iconY + 17 * sy,
-                             30 * sc, 5 * sy, 0x00FFFFFF);
+                    // Keep the main Grid tile clean when no external cover exists.
+                    // Retain the game title; the List view remains untouched.
                     DrawGameTitle(aGc, *aState.gameNames[gameIndex],
                                   x + 5 * sx, cardY + 49 * sy, fs,
                                   KWhite, 9);
