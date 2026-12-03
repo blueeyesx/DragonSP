@@ -5,6 +5,8 @@ project(DragonSP LANGUAGES CXX ASM)
 
 include(SymbianApp)
 
+# JPEG decoding is temporarily disabled while isolating the device startup failure.
+
 symbian_add_executable(
     DragonSP
     app.cc
