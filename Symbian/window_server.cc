@@ -1028,7 +1028,13 @@ namespace
                     if (aState.selectedSettingPage >= 0)
                         aState.selectedSettingPage = -1;
                     else
+                    {
                         aState.settingsVisible = EFalse;
+                        aState.menuVisible = EFalse;
+                        aState.focusArea = 1;
+                        aState.focusIndex = aState.selectedGame;
+                        aState.pointerTracking = EFalse;
+                    }
                     aState.waitingForKey = EFalse;
                 }
                 else
@@ -1249,7 +1255,13 @@ namespace
                 aState.selectedSettingOption = 0;
             }
             else if (aState.settingsVisible)
+            {
                 aState.settingsVisible = EFalse;
+                aState.menuVisible = EFalse;
+                aState.focusArea = 1;
+                aState.focusIndex = aState.selectedGame;
+                aState.pointerTracking = EFalse;
+            }
             else if (aState.menuVisible)
                 aState.menuVisible = EFalse;
             else
@@ -1369,7 +1381,7 @@ namespace
                         const TInt absDx = dx < 0 ? -dx : dx;
                         const TInt absDy = dy < 0 ? -dy : dy;
                         if (!state.settingsVisible && !state.exitDialog &&
-                            !state.menuVisible && state.selectedView == 0 &&
+                            state.selectedView == 0 &&
                             startY >= 72 && startY <= 185 &&
                             absDx >= 24 * sx &&
                             absDx * 10 >= absDy * 6)
