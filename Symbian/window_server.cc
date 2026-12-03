@@ -1273,6 +1273,27 @@ namespace
             return;
         }
 
+        // Exit confirmation is modal: process its buttons before the
+        // home-screen footer so Cancel can never be interpreted as Exit.
+        if (aState.exitDialog)
+        {
+            const TInt boxX = 50;
+            const TInt boxY = 95;
+            const TInt yesLeft = boxX + 10;
+            const TInt yesRight = boxX + 102;
+            const TInt cancelLeft = boxX + 112;
+            const TInt cancelRight = boxX + 204;
+            const TInt buttonTop = boxY + 29;
+            const TInt buttonBottom = boxY + 45;
+
+            if (y >= buttonTop && y <= buttonBottom &&
+                x >= yesLeft && x <= yesRight)
+                aState.running = EFalse;
+            else
+                aState.exitDialog = EFalse;
+            return;
+        }
+
         if (aState.settingsVisible && y >= 218 && y <= 240)
         {
             if (x < 85)
@@ -1336,15 +1357,6 @@ namespace
                 else
                     aState.exitDialog = ETrue;
             }
-            return;
-        }
-
-        if (aState.exitDialog)
-        {
-            if (x >= 80 && x <= 240 && y >= 90 && y <= 155)
-                aState.running = EFalse;
-            else
-                aState.exitDialog = EFalse;
             return;
         }
 
