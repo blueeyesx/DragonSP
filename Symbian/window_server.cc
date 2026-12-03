@@ -894,8 +894,97 @@ namespace
         DrawTextBitmap(aGc, label, aX, aY, aScale, aColor);
     }
 
-    // Cover names match the ROM basename. BMP uses the bitmap server directly;
-    // JPG/JPEG use Symbian's Image Conversion Library decoder.
+    TUint ReadBmpU16(const TUint8* aData)
+    {
+        return (TUint)aData[0] | ((TUint)aData[1] << 8);
+    }
+
+    TUint32 ReadBmpU32(const TUint8* aData)
+    {
+        return (TUint32)aData[0] |
+               ((TUint32)aData[1] << 8) |
+               ((TUint32)aData[2] << 16) |
+               ((TUint32)aData[3] << 24);
+    }
+
+    // Decode standard uncompressed 24-bit Windows BMP files ourselves.
+    // CFbsBitmap::Load() expects Symbian bitmap data, not arbitrary .bmp files.
+    TBool LoadBmp24(const TDesC& aPath, CFbsBitmap& aBitmap)
+    {
+        RFs fs;
+        if (fs.Connect() != KErrNone)
+            return EFalse;
+
+        RFile file;
+        TInt err = file.Open(fs, aPath, EFileRead | EFileShareReadersOnly);
+        if (err != KErrNone)
+        {
+            fs.Close();
+            return EFalse;
+        }
+
+        TBuf8<54> header;
+        err = file.Read(header, 54);
+        if (err != KErrNone || header.Length() != 54 ||
+            header[0] != 'B' || header[1] != 'M')
+        {
+            file.Close();
+            fs.Close();
+            return EFalse;
+        }
+
+        const TUint32 pixelOffset = ReadBmpU32(header.Ptr() + 10);
+        const TUint32 dibSize = ReadBmpU32(header.Ptr() + 14);
+        const TInt32 width = (TInt32)ReadBmpU32(header.Ptr() + 18);
+        const TInt32 signedHeight = (TInt32)ReadBmpU32(header.Ptr() + 22);
+        const TUint planes = ReadBmpU16(header.Ptr() + 26);
+        const TUint bitsPerPixel = ReadBmpU16(header.Ptr() + 28);
+        const TUint32 compression = ReadBmpU32(header.Ptr() + 30);
+
+        TInt height = signedHeight < 0 ? -signedHeight : signedHeight;
+        if (dibSize < 40 || width <= 0 || width > 2048 ||
+            height <= 0 || height > 4096 || planes != 1 ||
+            bitsPerPixel != 24 || compression != 0)
+        {
+            file.Close();
+            fs.Close();
+            return EFalse;
+        }
+
+        const TInt rowBytes = ((width * 3 + 3) / 4) * 4;
+        HBufC8* row = HBufC8::New(rowBytes);
+        if (row == NULL ||
+            aBitmap.Create(TSize(width, height), EColor16M) != KErrNone)
+        {
+            delete row;
+            file.Close();
+            fs.Close();
+            return EFalse;
+        }
+
+        TPtr8 rowPtr = row->Des();
+        for (TInt y = 0; y < height; ++y)
+        {
+            const TInt sourceY = signedHeight > 0 ? height - 1 - y : y;
+            TInt position = (TInt)(pixelOffset + (TUint32)sourceY * rowBytes);
+            err = file.Seek(ESeekStart, position);
+            if (err != KErrNone)
+                break;
+            rowPtr.Zero();
+            err = file.Read(rowPtr, rowBytes);
+            if (err != KErrNone || rowPtr.Length() != rowBytes)
+                break;
+            aBitmap.SetScanLine(rowPtr, y);
+        }
+
+        delete row;
+        file.Close();
+        fs.Close();
+        return err == KErrNone;
+    }
+
+    // Cover filenames match the ROM basename. BMP support is independent
+    // of ImageConversion so a missing JPEG decoder cannot prevent startup.
     TBool DrawGridGameCover(CWindowGc& aGc, const TDesC& aRomName,
                             TInt aX, TInt aY, TInt aWidth, TInt aHeight)
     {
@@ -927,7 +1016,7 @@ namespace
             coverPath.Append(_L(".bmp"));
 
             CFbsBitmap bitmap;
-            if (bitmap.Load(coverPath) == KErrNone)
+            if (LoadBmp24(coverPath, bitmap))
             {
                 aGc.DrawBitmap(
                     TRect(aX, aY, aX + aWidth, aY + aHeight),
