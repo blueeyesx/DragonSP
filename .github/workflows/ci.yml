@@ -70,14 +70,11 @@ jobs:
             --output Symbian/.symbian/package
           symbian inspect --format sis Symbian/.symbian/package/DragonSP.sis
 
-      - name: Preserve plain-card SIS filename
-        run: cp Symbian/.symbian/package/DragonSP.sis Symbian/.symbian/package/DragonSP-Plain.sis
-
       - name: Upload plain-card Nokia E6 SIS
         uses: actions/upload-artifact@v4
         with:
           name: DragonSP-Plain-Nokia-E6-ARMv6-SIS
-          path: Symbian/.symbian/package/DragonSP-Plain.sis
+          path: Symbian/.symbian/package/DragonSP.sis
           if-no-files-found: error
           retention-days: 14
 
@@ -100,11 +97,12 @@ jobs:
             --artifact SymbianGBA/.symbian/build/DragonSPGBA.exe \
             --output SymbianGBA/.symbian/package
           symbian inspect --format sis SymbianGBA/.symbian/package/DragonSPGBA.sis
+          cp SymbianGBA/.symbian/package/DragonSPGBA.sis SymbianGBA/.symbian/package/DragonSP.sis
 
       - name: Upload GBA-console Nokia E6 SIS
         uses: actions/upload-artifact@v4
         with:
           name: DragonSP-GBA-Nokia-E6-ARMv6-SIS
-          path: SymbianGBA/.symbian/package/DragonSPGBA.sis
+          path: SymbianGBA/.symbian/package/DragonSP.sis
           if-no-files-found: error
           retention-days: 14
