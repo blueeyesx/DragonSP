@@ -1363,16 +1363,19 @@ namespace
                         const TInt startX = state.pointerStartX / sx;
                         const TInt startY = state.pointerStartY / sy;
 
-                        // Horizontal swipe in the Grid game-card area changes
-                        // the selected ROM. A short movement remains a normal tap.
+                        // Be tolerant of diagonal finger movement and start
+                        // positions near the edge of the carousel. Horizontal
+                        // travel must dominate, but a small vertical drift is OK.
+                        const TInt absDx = dx < 0 ? -dx : dx;
+                        const TInt absDy = dy < 0 ? -dy : dy;
                         if (!state.settingsVisible && !state.exitDialog &&
                             !state.menuVisible && state.selectedView == 0 &&
-                            startY >= 85 && startY <= 180 &&
-                            (dx <= -30 * sx || dx >= 30 * sx) &&
-                            (dy < 0 ? -dy : dy) <= 45 * sy)
+                            startY >= 72 && startY <= 185 &&
+                            absDx >= 24 * sx &&
+                            absDx * 10 >= absDy * 6)
                         {
                             state.focusArea = 1;
-                            const TInt swipeDistance = dx < 0 ? -dx : dx;
+                            const TInt swipeDistance = absDx;
                             // Each ~40 logical pixels advances one game;
                             // longer swipes skip multiple entries at once.
                             TInt steps = (swipeDistance + 39 * sx) / (40 * sx);
