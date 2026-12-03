@@ -1273,20 +1273,20 @@ void DrawCard(
             for (TInt i = 0; i < listCount; ++i)
             {
                 const TInt gameIndex = listStart + i;
-                const TInt y = (78 + i * 25) * sy;
+                const TInt y = (76 + i * 28) * sy;
                 const TBool selected = (!aState.settingsVisible &&
                     aState.focusArea == 1 && aState.selectedGame == gameIndex);
 
                 // A stronger two-layer focus frame makes the selected row easier to see.
-                FillRoundRect(aGc, 8 * sx, y - sy, 304 * sx, 25 * sy,
+                FillRoundRect(aGc, 7 * sx, y - sy, 306 * sx, 28 * sy,
                               6 * sc, selected ? KCyan : 0x00202B3D);
-                FillRoundRect(aGc, 10 * sx, y, 300 * sx, 23 * sy,
+                FillRoundRect(aGc, 9 * sx, y, 302 * sx, 26 * sy,
                               5 * sc, selected ? 0x00243D60 : 0x001B2D49);
 
                 // Larger square artwork remains on the left of each List row.
-                const TInt iconSize = 20 * sc;
+                const TInt iconSize = 22 * sc;
                 const TInt iconX = 17 * sx;
-                const TInt iconY = y + (23 * sy - iconSize) / 2;
+                const TInt iconY = y + (26 * sy - iconSize) / 2;
                 FillRoundRect(aGc, iconX, iconY, iconSize, iconSize,
                               4 * sc, coverColors[gameIndex % 4]);
                 const TBool hasListCover = DrawGridGameCover(
@@ -1302,7 +1302,7 @@ void DrawCard(
                 }
                 // Slightly larger text, aligned vertically with the cover.
                 DrawGameTitle(aGc, *aState.gameNames[gameIndex], 45 * sx,
-                              y + 5 * sy, fs + 1,
+                              y + 2 * sy, fs + 2,
                               selected ? KWhite : KMuted, 22);
             }
             if (aState.gameCount == 0)
@@ -1828,10 +1828,10 @@ if (!hasCover)
             aState.focusIndex = aState.selectedGame;
             return;
         }
-        if (aState.selectedView == 1 && y >= 77 && y < 203 &&
-            x >= 8 && x < 312)
+        if (aState.selectedView == 1 && y >= 76 && y < 216 &&
+            x >= 7 && x < 313)
         {
-            const TInt row = (y - 78) / 25;
+            const TInt row = (y - 76) / 28;
             const TInt gameIndex = aState.listScrollOffset + row;
             if (row >= 0 && row < KVisibleListGames &&
                 gameIndex < aState.gameCount)
@@ -2209,14 +2209,14 @@ if (!hasCover)
                         }
                         else if (!state.settingsVisible && !state.exitDialog &&
                                  state.gameCount > 0 && state.selectedView == 1 &&
-                                 startY >= 77 && startY <= 203 &&
+                                 startY >= 76 && startY <= 214 &&
                                  absDy >= 20 * sy &&
                                  absDy * 10 >= absDx * 6)
                         {
-                            // List rows are 25 logical pixels high. Swiping
+                            // List rows are 28 logical pixels high. Swiping
                             // up advances to later games; swiping down goes back.
                             state.focusArea = 1;
-                            TInt steps = (absDy + 12 * sy) / (25 * sy);
+                            TInt steps = (absDy + 14 * sy) / (28 * sy);
                             if (steps < 1) steps = 1;
                             const TInt lastGame = state.gameCount - 1;
                             if (dy < 0)
